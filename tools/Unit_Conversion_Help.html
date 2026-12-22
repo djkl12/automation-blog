@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unit Conversion – PLC Help File</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--ac:#38bdf8;--tx:#e2e8f0;--mut:#94a3b8;--bd:#334155}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:24px 32px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff}
+header h1{margin:0 0 6px;font-size:1.8rem}header p{margin:2px 0;opacity:.9;font-size:.9rem}
+.card .bar button{background:#38bdf8}.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{background:#fff;color:#0f172a;border:0;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer;transition:.2s}
+button:hover{transform:translateY(-2px);box-shadow:0 4px 12px #0005}
+main{max-width:1000px;margin:24px auto;padding:0 16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tab{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.tab.active{background:var(--ac);color:#0f172a}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px;margin-bottom:18px;animation:f .3s}
+@keyframes f{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+label{font-size:.8rem;color:var(--mut)}
+input,select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--bd);background:#0f172a;color:var(--tx);font-size:1rem;margin-top:4px}
+.res{font-size:1.5rem;color:var(--ac);font-weight:700;margin-top:12px;word-break:break-all}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left}th{color:var(--ac)}
+pre{background:#0b1220;padding:14px;border-radius:8px;overflow:auto;color:#a7f3d0;font-size:.85rem}
+h2{margin-top:0;color:var(--ac);font-size:1.15rem}
+footer{text-align:center;color:var(--mut);padding:20px;font-size:.8rem}
+@media print{body{background:#fff;color:#000}header{background:#0ea5e9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bar,.tabs{display:none}.card{background:#fff;border-color:#999;break-inside:avoid}.res,h2,th{color:#036}input,select{background:#fff;color:#000}pre{background:#f3f4f6;color:#000}}
+</style></head><body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<header>
+<h1>⚙ Unit Conversion Help File</h1>
+<p><b>Project:</b> HTML – PLC &amp; Industrial Automation Help Files &nbsp;|&nbsp; <b>Author:</b> DJ</p>
+<p><b>Version:</b> 1.0 &nbsp;|&nbsp; <b>Date:</b> 21 Dec 2026 &nbsp;|&nbsp; <b>Scope:</b> Pressure, flow, temperature, speed, length, torque, power</p>
+<div class="bar">
+<button onclick="saveHtml()">💾 Save HTML</button>
+<button onclick="window.print()">📄 Save as PDF</button>
+<button onclick="window.print()">🖨 Print</button>
+</div></header>
+<main>
+<div class="tabs" id="tabs"></div>
+<div class="card"><h2 id="ttl"></h2>
+<div class="row"><div><label>Value</label><input id="v" type="number" value="1" step="any"></div><div></div>
+<div><label>From</label><select id="f"></select></div><div><label>To</label><select id="t"></select></div></div>
+<div class="res" id="r"></div></div>
+<div class="card"><h2>Quick reference (all units for the entered value)</h2><table id="tb"></table></div>
+<div class="card"><h2>SCL script for selected conversion</h2>
+<pre id="scl"></pre>
+<div class="bar"><button onclick="copyScl()">📋 Copy SCL</button><button onclick="saveScl()">⬇ Download .scl</button></div></div>
+<div class="card"><h2>PLC tip: scale 4–20 mA / analog value to engineering units</h2>
+<p>S7-1200/1500 analog inputs: 0–27648 = nominal range. Use NORM_X then SCALE_X (SCL):</p>
+<pre>#norm := NORM_X(MIN := 0, VALUE := "AI_Raw", MAX := 27648);
+#bar  := SCALE_X(MIN := 0.0, VALUE := #norm, MAX := 10.0);   // 0..10 bar sensor</pre>
+<p>For 4–20 mA, raw 0 = 4 mA, 27648 = 20 mA. Values below about -1 % (raw &lt; ~-345) indicate wire break.</p></div>
+</main>
+<footer>Project: HTML – PLC Help Files · Verify critical conversions against datasheets before commissioning.</footer>
+<script>
+// factor = value in base unit per 1 of unit
+const D={
+Pressure:{base:'Pa',u:{'Pa':1,'kPa':1e3,'MPa':1e6,'bar':1e5,'mbar':100,'psi':6894.757293,'atm':101325,'mmHg / Torr':133.322368,'inH2O':249.08891,'mH2O':9806.65,'kgf/cm²':98066.5}},
+Flow:{base:'m³/s',u:{'m³/h':1/3600,'m³/min':1/60,'m³/s':1,'L/s':1e-3,'L/min':1e-3/60,'L/h':1e-3/3600,'mL/min':1e-6/60,'gal/min (US)':6.30901964e-5,'gal/h (US)':1.05150327e-6,'ft³/min (CFM)':4.71947443e-4,'ft³/h':7.86579072e-6}},
+Speed:{base:'m/s',u:{'m/s':1,'m/min':1/60,'mm/s':1e-3,'km/h':1/3.6,'ft/s':0.3048,'ft/min':0.00508,'mph':0.44704,'knot':0.514444}},
+Length:{base:'m',u:{'mm':1e-3,'cm':1e-2,'m':1,'km':1e3,'µm':1e-6,'inch':0.0254,'ft':0.3048,'yd':0.9144,'mile':1609.344,'mil (thou)':2.54e-5}},
+Torque:{base:'N·m',u:{'N·m':1,'N·cm':0.01,'N·mm':1e-3,'kN·m':1e3,'kgf·m':9.80665,'lbf·ft':1.3558179483,'lbf·in':0.1129848290,'oz·in':0.0070615518}},
+Power:{base:'W',u:{'W':1,'kW':1e3,'MW':1e6,'mW':1e-3,'hp (mechanical)':745.69987,'PS / hp (metric)':735.49875,'BTU/h':0.29307107,'kcal/h':1.163,'TR (refrigeration)':3516.8525}},
+Temperature:{base:'°C',u:{'°C':0,'°F':0,'K':0,'°R':0}}
+};
+const toC={'°C':x=>x,'°F':x=>(x-32)*5/9,'K':x=>x-273.15,'°R':x=>(x-491.67)*5/9};
+const fromC={'°C':x=>x,'°F':x=>x*9/5+32,'K':x=>x+273.15,'°R':x=>(x+273.15)*9/5};
+let cur='Pressure';
+function lit(x){let s=Number(x.toPrecision(9)).toString();if(/e/.test(s)){s=s.replace('e','E');if(!/\./.test(s.split('E')[0]))s=s.replace('E','.0E')}else if(!/\./.test(s))s+='.0';return s}
+function nm(s){return s.replace(/[°²³·µ\/ ()]/g,m=>({'°':'deg','²':'2','³':'3','·':'_','µ':'u'}[m]||'_')).replace(/_+/g,'_').replace(/^_|_$/g,'')}
+function genScl(){
+ const a=$('f').value,b=$('t').value,fn='Conv_'+nm(cur)+'_'+nm(a)+'_to_'+nm(b);
+ let body;
+ if(cur==='Temperature'){
+  const c={'°C':x=>x,'°F':x=>'('+x+' - 32.0) * 5.0 / 9.0','K':x=>x+' - 273.15','°R':x=>'('+x+' - 491.67) * 5.0 / 9.0'};
+  const o={'°C':x=>x,'°F':x=>x+' * 9.0 / 5.0 + 32.0','K':x=>x+' + 273.15','°R':x=>'('+x+' + 273.15) * 9.0 / 5.0'};
+  body='#degC := '+c[a]('#in_val')+';\n    #out_val := '+o[b]('#degC')+';';
+  var vars='VAR_TEMP\n    degC : Real;\nEND_VAR\n';
+ } else {
+  body='#out_val := #in_val * '+lit(D[cur].u[a]/D[cur].u[b])+';';var vars='';
+ }
+ return '// '+cur+': '+a+' -> '+b+'\n// Project: HTML - PLC Help Files\nFUNCTION "'+fn+'" : Void\n{ S7_Optimized_Access := \'TRUE\' }\nVAR_INPUT\n    in_val : Real;   // '+a+'\nEND_VAR\nVAR_OUTPUT\n    out_val : Real;  // '+b+'\nEND_VAR\n'+vars+'BEGIN\n    '+body+'\nEND_FUNCTION';
+}
+function copyScl(){navigator.clipboard.writeText($('scl').textContent)}
+function saveScl(){const b=new Blob([$('scl').textContent],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=$('scl').textContent.match(/FUNCTION "(.*?)"/)[1]+'.scl';a.click()}
+
+const $=id=>document.getElementById(id);
+function conv(val,a,b){
+ if(cur==='Temperature')return fromC[b](toC[a](val));
+ const u=D[cur].u;return val*u[a]/u[b];}
+function fmt(x){return Number(x.toPrecision(8)).toString()}
+function upd(){try{$('scl').textContent=genScl()}catch(e){}
+ const val=parseFloat($('v').value);if(isNaN(val)){$('r').textContent='–';return}
+ $('r').textContent=fmt(val)+' '+$('f').value+' = '+fmt(conv(val,$('f').value,$('t').value))+' '+$('t').value;
+ let h='<tr><th>Unit</th><th>Value</th></tr>';
+ for(const k in D[cur].u)h+='<tr><td>'+k+'</td><td>'+fmt(conv(val,$('f').value,k))+'</td></tr>';
+ $('tb').innerHTML=h;}
+function load(c){cur=c;$('ttl').textContent=c+' converter';
+ const ks=Object.keys(D[c].u);
+ $('f').innerHTML=$('t').innerHTML=ks.map(k=>'<option>'+k+'</option>').join('');
+ $('t').selectedIndex=Math.min(1,ks.length-1);
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.textContent===c));upd();}
+Object.keys(D).forEach(c=>{const b=document.createElement('button');b.className='tab';b.textContent=c;b.onclick=()=>load(c);$('tabs').appendChild(b)});
+['v','f','t'].forEach(i=>$(i).addEventListener('input',upd));
+function saveHtml(){const b=new Blob(['<!DOCTYPE html>\n'+document.documentElement.outerHTML],{type:'text/html'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Unit_Conversion_Help.html';a.click();}
+load('Pressure');
+</script></body></html>

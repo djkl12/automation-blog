@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sequence, Parallel Branch & Timing Generator</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--tx:#e2e8f0;--mut:#94a3b8;--ac:#38bdf8;--ok:#22c55e}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:20px 28px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff}
+header h1{margin:0;font-size:1.5rem}header p{margin:4px 0 0;opacity:.9}
+main{max-width:1400px;margin:auto;padding:20px;display:grid;gap:18px;grid-template-columns:1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 4px 14px #0004}
+.card h2{margin:0 0 12px;font-size:1.05rem;color:var(--ac)}
+input,select,textarea{background:#0b1220;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px;font:inherit;width:100%}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--mut);font-size:.8rem;padding:4px}td{padding:3px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{font-size:.8rem;color:var(--mut)}
+button{background:var(--ac);color:#04283a;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+button.s{background:#334155;color:var(--tx)}button.d{background:#ef4444;color:#fff;padding:6px 10px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:center}
+.chk{display:flex;align-items:center;gap:6px}.chk input{width:auto}
+.view{background:#fff;border-radius:10px;overflow:auto;max-height:760px}
+pre{background:#0b1220;padding:12px;border-radius:10px;overflow:auto;max-height:560px;font-size:.85rem;margin:0}
+.seg{display:flex;gap:6px;margin-bottom:10px}.seg button.on{background:var(--ok);color:#052e13}
+.note{color:var(--mut);font-size:.82rem;line-height:1.5}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;background:#334155;font-size:.75rem;margin-right:4px}
+@media print{body{background:#fff;color:#000}header{background:#0ea5e9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.noprint,#edit{display:none!important}.card{box-shadow:none;border:1px solid #999;margin-bottom:12px;background:#fff;break-inside:avoid}
+.view{max-height:none;overflow:visible}pre{max-height:none;background:#f1f5f9;color:#000}.card h2{color:#075985}}
+</style></head><body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<header><h1>Sequence, Parallel Branch &amp; Timing Generator</h1>
+<p>Steps &rarr; GRAFCET / S7-Graph view &bull; parallel branches &bull; timing diagram &bull; SCL with Auto / Manual mode</p></header>
+<main>
+<section class="card"><h2>Project details</h2><div class="meta">
+<div><label>Project name</label><input id="pn" value="Station 10 Sequence"></div>
+<div><label>Engineer</label><input id="en" value="DJ"></div>
+<div><label>Company</label><input id="co" value=""></div>
+<div><label>Version</label><input id="ve" value="V1.0"></div>
+<div><label>Date</label><input id="dt" type="date"></div>
+<div><label>PLC / Software</label><input id="pl" value="S7-1500 / TIA Portal"></div></div></section>
+
+<section class="card" id="edit"><h2>1. Steps, branches &amp; transitions</h2>
+<table><thead><tr><th>#</th><th>Branch</th><th>Step name</th><th>Actions (SCL, ; separated)</th><th>Transition condition</th><th>Dur (s)</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<div class="bar"><button onclick="addRow()">+ Add step</button><button class="s" onclick="loadEx()">Load example</button>
+<label class="chk"><input type="checkbox" id="loop" checked onchange="render()"> Loop to Step 1</label>
+<label class="chk"><input type="checkbox" id="mreq" checked onchange="render()"> Manual advance still needs condition</label></div>
+<p class="note"><span class="badge">Branch 0</span> main chain. <span class="badge">Branch 1-3</span> parallel branches: consecutive rows with branch &gt; 0 form one block. The block starts (AND-divergence) when the step before it finishes, and ends (AND-convergence) when every branch has reached its last step and the <b>condition of the last row of the block</b> is true. Row 1 must be branch 0. Duration is used for the timing diagram only.</p>
+<div class="bar"><button class="s" onclick="saveJson()">Save project (.json)</button>
+<button class="s" onclick="document.getElementById('f').click()">Load project</button><input type="file" id="f" hidden accept=".json" onchange="loadJson(event)"></div></section>
+
+<section class="card"><h2>2. Chain diagram</h2>
+<div class="seg noprint"><button id="mg" class="on" onclick="setM('g')">GRAFCET</button><button id="ms" onclick="setM('s')">S7-Graph style</button></div>
+<div class="view" id="view"></div></section>
+
+<section class="card"><h2>3. Timing diagram (simulated from durations)</h2>
+<div class="view" id="tview"></div>
+<p class="note">Step signals go high while a step is active. Last steps of a branch stay active until the convergence. Output rows come from actions of the form <code>"Name" := TRUE</code>. The loop checkbox shows two cycles.</p></section>
+
+<section class="card"><h2>4. Generated SCL (Auto / Manual state machine)</h2><pre id="scl"></pre>
+<p class="note"><b>Auto:</b> transitions fire when the condition is true. <b>Manual (step mode):</b> sequence is frozen; <code>CmdNext</code> (rising edge) advances, <code>CmdBack</code> steps back along the main chain. With the checkbox above ticked, Next only works if the condition is true. In Manual, one Next pulse advances every active branch.</p>
+<div class="bar noprint"><button onclick="cp()">Copy SCL</button><button class="s" onclick="dl('scl')">Download .scl</button></div></section>
+
+<section class="card noprint"><h2>Save / Export</h2><div class="bar">
+<button onclick="saveHtml()">Save HTML file</button><button onclick="window.print()">Save as PDF (print dialog)</button><button class="s" onclick="window.print()">Print</button>
+<button class="s" onclick="dl('svg')">Download chain SVG</button><button class="s" onclick="dl('tsvg')">Download timing SVG</button></div></section>
+</main>
+<script id="sv">window.SAVEDDATA=/*SV*/null/*EV*/;</script>
+<script>
+let mode='g',steps=[];const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const qa=s=>esc(s).replace(/"/g,'&quot;');
+function loadEx(){steps=[
+{b:0,n:'Wait start',a:'"Q_Lamp" := FALSE',c:'"I_Start" AND "I_PartPresent"',d:2},
+{b:0,n:'Clamp part',a:'"Q_Clamp" := TRUE',c:'"I_ClampClosed"',d:1.5},
+{b:1,n:'Drill down',a:'"Q_Drill" := TRUE',c:'"I_DrillDown"',d:3},
+{b:1,n:'Drill retract',a:'"Q_Drill" := FALSE; "Q_Retract" := TRUE',c:'TRUE',d:2},
+{b:2,n:'Coolant on',a:'"Q_Coolant" := TRUE',c:'"I_CoolantOK"',d:2},
+{b:2,n:'Measure',a:'"Q_Gauge" := TRUE',c:'"I_PartOk"',d:4},
+{b:0,n:'Release',a:'"Q_Clamp" := FALSE',c:'NOT "I_ClampClosed"',d:1.5}];rows();render()}
+function rows(){$('rows').innerHTML=steps.map((s,i)=>`<tr><td>${i+1}</td>
+<td style="width:70px"><select ${i==0?'disabled':''} onchange="steps[${i}].b=+this.value;render()">${[0,1,2,3].map(v=>`<option ${(+s.b||0)==v?'selected':''}>${v}</option>`).join('')}</select></td>
+<td><input value="${qa(s.n)}" oninput="steps[${i}].n=this.value;render()"></td>
+<td><input value="${qa(s.a)}" oninput="steps[${i}].a=this.value;render()"></td>
+<td><input value="${qa(s.c)}" oninput="steps[${i}].c=this.value;render()"></td>
+<td style="width:70px"><input type="number" min="0.1" step="0.1" value="${s.d||1}" oninput="steps[${i}].d=+this.value;render()"></td>
+<td><button class="d" onclick="steps.splice(${i},1);rows();render()">x</button></td></tr>`).join('')}
+function addRow(){steps.push({b:0,n:'Step '+(steps.length+1),a:'',c:'TRUE',d:1});rows();render()}
+function setM(m){mode=m;$('mg').className=m=='g'?'on':'';$('ms').className=m=='s'?'on':'';render()}
+function build(){const it=[];let i=0;if(steps[0])steps[0].b=0;
+ while(i<steps.length){if(!(+steps[i].b>0)){it.push({t:'s',i});i++}
+  else{const bl={t:'p',br:{},rows:[]};while(i<steps.length&&+steps[i].b>0){const k=+steps[i].b;(bl.br[k]=bl.br[k]||[]).push(i);bl.rows.push(i);i++}
+   bl.keys=Object.keys(bl.br).sort();it.push(bl)}}return it}
+const acts=s=>s.a.split(';').map(x=>x.trim()).filter(Boolean);
+function render(){drawChain();drawTiming();gen()}
+function drawChain(){const IT=build(),N=IT.length,loop=$('loop').checked,g=mode=='g';
+ const HS=g?40:52,SW=g?80:230,BS=g?300:270;let nb=1;IT.forEach(x=>{if(x.t=='p')nb=Math.max(nb,x.keys.length)});
+ const W=Math.max(720,nb*BS+260),cx=g?W/2-80:W/2;let o='',y=40,yb=0;
+ const step=(x,yy,i)=>{const s=steps[i];let r='';
+  if(g){r+=`<rect x="${x-40}" y="${yy}" width="80" height="40" fill="#fff" stroke="#000" stroke-width="2"/>`;
+   if(i==0)r+=`<rect x="${x-34}" y="${yy+6}" width="68" height="28" fill="none" stroke="#000"/>`;
+   r+=`<text x="${x}" y="${yy+26}" text-anchor="middle" font-weight="700">${i+1}</text><text x="${x-46}" y="${yy+16}" text-anchor="end" fill="#475569" font-size="11">${esc(s.n.slice(0,16))}</text>`;
+   const L=acts(s);if(L.length){const h=Math.max(30,L.length*18+8),aw=x==cx?230:180;
+    r+=`<line x1="${x+40}" y1="${yy+20}" x2="${x+60}" y2="${yy+20}" stroke="#000"/><rect x="${x+60}" y="${yy+20-h/2}" width="${aw}" height="${h}" fill="#f8fafc" stroke="#000"/>`;
+    L.forEach((l,k)=>r+=`<text x="${x+66}" y="${yy+20-h/2+17+k*18}" font-size="11">${esc(l.slice(0,aw/6.3|0))}</text>`)}}
+  else{const x0=x-SW/2;r+=`<rect x="${x0}" y="${yy}" width="${SW}" height="52" fill="#e0f2fe" stroke="#0369a1" stroke-width="2" rx="3"/>
+   <rect x="${x0}" y="${yy}" width="44" height="52" fill="${i==0?'#0369a1':'#7dd3fc'}" stroke="#0369a1" stroke-width="2"/>
+   <text x="${x0+22}" y="${yy+31}" text-anchor="middle" font-weight="700" fill="${i==0?'#fff':'#000'}">S${i+1}</text>
+   <text x="${x0+52}" y="${yy+20}" font-weight="700">${esc(s.n.slice(0,22))}</text>
+   <text x="${x0+52}" y="${yy+40}" font-size="11" fill="#334155">${esc(acts(s).join('; ').slice(0,30))}</text>`}return r};
+ const tr=(x,yc,c)=>{c=c||'TRUE';if(g)return `<line x1="${x-12}" y1="${yc}" x2="${x+12}" y2="${yc}" stroke="#000" stroke-width="3"/><text x="${x+18}" y="${yc+4}" fill="#b91c1c" font-size="11">${esc(c.slice(0,34))}</text>`;
+  return `<rect x="${x-115}" y="${yc-13}" width="230" height="26" fill="#fef9c3" stroke="#a16207"/><rect x="${x-115}" y="${yc-13}" width="36" height="26" fill="#fde047" stroke="#a16207"/><text x="${x-97}" y="${yc+5}" text-anchor="middle" font-weight="700">T</text><text x="${x-72}" y="${yc+4}" font-size="11">${esc(c.slice(0,28))}</text>`};
+ const ln=(x1,y1,x2,y2,ar)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${g?'#000':'#0369a1'}" stroke-width="${g?1:2}" ${ar?'marker-end="url(#ar)"':''}/>`;
+ const dbl=(a,b,yy)=>`<line x1="${a-30}" y1="${yy}" x2="${b+30}" y2="${yy}" stroke="#000" stroke-width="2"/><line x1="${a-30}" y1="${yy+4}" x2="${b+30}" y2="${yy+4}" stroke="#000" stroke-width="2"/>`;
+ let loopCond='TRUE';
+ IT.forEach((it,k)=>{const nx=IT[k+1];
+  if(it.t=='s'){o+=step(cx,y,it.i);const bt=y+HS;
+   if(!nx){yb=bt;loopCond=steps[it.i].c;}
+   else if(nx.t=='s'){o+=ln(cx,bt,cx,y+120,1)+tr(cx,y+80,steps[it.i].c);y+=120}
+   else{const n=nx.keys.length,xs=nx.keys.map((_,q)=>cx+(q-(n-1)/2)*BS);
+    o+=ln(cx,bt,cx,y+100)+tr(cx,y+80,steps[it.i].c)+dbl(xs[0],xs[n-1],y+100);xs.forEach(x=>o+=ln(x,y+104,x,y+130,1));if(n>1&&false){}
+    y+=130}}
+  else{const n=it.keys.length,xs=it.keys.map((_,q)=>cx+(q-(n-1)/2)*BS);let L=0;it.keys.forEach(kk=>L=Math.max(L,it.br[kk].length));
+   const conv=y+120*(L-1)+HS+30;
+   it.keys.forEach((kk,q)=>{const arr=it.br[kk];o+=`<text x="${xs[q]}" y="${y-8}" text-anchor="middle" font-size="10" fill="#6366f1">Branch ${kk}</text>`;
+    arr.forEach((i,j)=>{o+=step(xs[q],y+120*j,i);if(j<arr.length-1)o+=ln(xs[q],y+120*j+HS,xs[q],y+120*(j+1),1)+tr(xs[q],y+120*j+80,steps[i].c)});
+    o+=ln(xs[q],y+120*(arr.length-1)+HS,xs[q],conv)});
+   o+=dbl(xs[0],xs[n-1],conv)+ln(cx,conv+4,cx,conv+10);const jc=steps[it.rows[it.rows.length-1]].c;
+   if(nx){o+=ln(cx,conv+10,cx,conv+60,1)+tr(cx,conv+30,jc);y=conv+60}else{yb=conv+4;loopCond=jc}}});
+ let H=yb+50;
+ if(loop&&N>0){const LX=g?130:150;o+=`<path d="M${cx},${yb} V${yb+60} H${cx-LX} V15 H${cx} V40" fill="none" stroke="${g?'#000':'#0369a1'}" stroke-width="${g?1:2}" marker-end="url(#ar)"/>`+tr(cx,yb+30,loopCond);H=yb+80}
+ $('view').innerHTML=`<svg id="svg" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H+20}" font-family="Segoe UI,Arial" font-size="13"><defs><marker id="ar" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0L8,4L0,8z"/></marker></defs><rect width="100%" height="100%" fill="#fff"/>${o}<text x="10" y="${H+12}" fill="#64748b" font-size="10">${esc($('pn').value)} | ${esc($('ve').value)} | ${esc($('en').value)}, ${esc($('co').value)}</text></svg>`}
+function timeline(){const IT=build();let t=0;const ev=[];
+ IT.forEach(it=>{if(it.t=='s'){const d=+steps[it.i].d||1;ev.push({i:it.i,t0:t,t1:t+d});t+=d}
+  else{let mx=0;const tmp=[];it.keys.forEach(k=>{let tt=t;it.br[k].forEach((i,j,a)=>{const d=+steps[i].d||1;tmp.push({i,t0:tt,t1:tt+d,last:j==a.length-1});tt+=d});mx=Math.max(mx,tt-t)});
+   tmp.forEach(e=>{if(e.last)e.t1=t+mx;ev.push(e)});t+=mx}});return{ev,T:t}}
+function drawTiming(){if(!steps.length){$('tview').innerHTML='';return}
+ const {ev,T}=timeline(),cyc=$('loop').checked?2:1,TT=T*cyc,LW=200,PW=900,RH=28;
+ const outs=[];steps.forEach(s=>acts(s).forEach(a=>{const m=a.match(/^(.*?)\s*:=\s*(.+)$/);if(m&&m[2].trim().toUpperCase()=='TRUE'&&!outs.includes(m[1].trim()))outs.push(m[1].trim())}));
+ const rowsN=steps.length+outs.length,H=50+rowsN*RH+30,X=t=>LW+t/TT*PW;let o='';
+ const stp=Math.max(0.5,Math.ceil(TT/12*2)/2);
+ for(let t=0;t<=TT+1e-9;t+=stp)o+=`<line x1="${X(t)}" y1="30" x2="${X(t)}" y2="${H-20}" stroke="#e2e8f0"/><text x="${X(t)}" y="22" text-anchor="middle" font-size="10" fill="#475569">${+t.toFixed(1)}s</text>`;
+ if(cyc>1)o+=`<line x1="${X(T)}" y1="30" x2="${X(T)}" y2="${H-20}" stroke="#6366f1" stroke-dasharray="5 4"/><text x="${X(T)+4}" y="40" font-size="10" fill="#6366f1">cycle 2</text>`;
+ const wave=(iv,y0,col)=>{let d='';iv.forEach(([a,b])=>d+=`M${X(a)},${y0+RH-6}L${X(a)},${y0+5}L${X(b)},${y0+5}L${X(b)},${y0+RH-6}`);return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`+iv.map(([a,b])=>`<rect x="${X(a)}" y="${y0+5}" width="${X(b)-X(a)}" height="${RH-11}" fill="${col}" opacity=".12"/>`).join('')};
+ steps.forEach((s,i)=>{const y0=50+i*RH;const iv=[];for(let c=0;c<cyc;c++)ev.filter(e=>e.i==i).forEach(e=>iv.push([e.t0+c*T,e.t1+c*T]));
+  o+=`<text x="${LW-8}" y="${y0+RH/2+4}" text-anchor="end" font-size="11">S${i+1} ${esc(s.n.slice(0,18))}${+s.b>0?' (B'+s.b+')':''}</text>`+wave(iv,y0,+s.b>0?'#7c3aed':'#0369a1')});
+ outs.forEach((nm,q)=>{const y0=50+(steps.length+q)*RH;const iv=[];
+  for(let c=0;c<cyc;c++)ev.forEach(e=>{if(acts(steps[e.i]).some(a=>{const m=a.match(/^(.*?)\s*:=\s*(.+)$/);return m&&m[1].trim()==nm&&m[2].trim().toUpperCase()=='TRUE'}))iv.push([e.t0+c*T,e.t1+c*T])});
+  iv.sort((a,b)=>a[0]-b[0]);const mg=[];iv.forEach(v=>{const l=mg[mg.length-1];if(l&&v[0]<=l[1]+1e-9)l[1]=Math.max(l[1],v[1]);else mg.push([...v])});
+  o+=`<text x="${LW-8}" y="${y0+RH/2+4}" text-anchor="end" font-size="11" fill="#b45309">${esc(nm.replace(/"/g,'').slice(0,24))}</text>`+wave(mg,y0,'#d97706')});
+ o+=`<line x1="${LW}" y1="${50+steps.length*RH}" x2="${LW+PW}" y2="${50+steps.length*RH}" stroke="#94a3b8" stroke-dasharray="3 3"/>`;
+ $('tview').innerHTML=`<svg id="tsvg" xmlns="http://www.w3.org/2000/svg" width="${LW+PW+30}" height="${H}" font-family="Segoe UI,Arial"><rect width="100%" height="100%" fill="#fff"/>${o}<text x="10" y="${H-6}" font-size="10" fill="#64748b">${esc($('pn').value)} | cycle time ${+T.toFixed(2)} s | blue = main steps, purple = parallel steps, orange = outputs</text></svg>`}
+function gen(){const IT=build(),loop=$('loop').checked,nm=$('mreq').checked;let hasP=IT.some(x=>x.t=='p');
+ const go=c=>{c=c||'TRUE';return nm?`(#ModeAuto OR (#ModeMan AND #rNext.Q)) AND (${c})`:`(#ModeAuto AND (${c})) OR (#ModeMan AND #rNext.Q)`};
+ let o=`// Project : ${$('pn').value}\n// Version : ${$('ve').value}   Author: ${$('en').value} (${$('co').value})\n// Target  : ${$('pl').value}   Date: ${$('dt').value}\n//\n// Input : Reset, AutoSel, ManSel, CmdNext, CmdBack : Bool\n// Static: Step, Br1, Br2, Br3 : Int;  rNext, rBack : R_TRIG;  ModeAuto, ModeMan : Bool\n\n`;
+ o+=`// ---- Mode selection (both or none selected = hold) ----\n#ModeAuto := #AutoSel AND NOT #ManSel;\n#ModeMan  := #ManSel AND NOT #AutoSel;\n#rNext(CLK := #CmdNext);\n#rBack(CLK := #CmdBack);\n\nIF #Reset THEN\n    #Step := 1; #Br1 := 0; #Br2 := 0; #Br3 := 0;\nEND_IF;\n\n`;
+ const back=[];IT.forEach((it,k)=>{if(k>0&&it.t=='s'&&IT[k-1].t=='s')back.push(`        ${it.i+1}: #Step := ${IT[k-1].i+1};`)});
+ if(back.length)o+=`// ---- Manual: step back along main chain ----\nIF #ModeMan AND #rBack.Q THEN\n    CASE #Step OF\n${back.join('\n')}\n    END_CASE;\nEND_IF;\n\n`;
+ o+=`// ---- Sequence ----\nCASE #Step OF\n`;
+ IT.forEach((it,k)=>{const nx=IT[k+1];
+  if(it.t=='s'){const s=steps[it.i];o+=`    ${it.i+1}: // ${s.n}\n`;acts(s).forEach(a=>o+=`        ${a};\n`);
+   if(!nx&&!loop){o+=`        // end of sequence\n\n`;return}
+   let tgt,init='';if(!nx)tgt=1;else if(nx.t=='s')tgt=nx.i+1;else{tgt=nx.rows[0]+1;nx.keys.forEach(kk=>init+=`            #Br${kk} := ${nx.br[kk][0]+1};\n`)}
+   o+=`        IF ${go(s.c)} THEN\n            #Step := ${tgt};\n${init}        END_IF;\n\n`}
+  else{const id=it.rows[0]+1;o+=`    ${id}: // PARALLEL BLOCK (rows ${it.rows[0]+1}-${it.rows[it.rows.length-1]+1})\n`;
+   it.keys.forEach(kk=>{const a=it.br[kk];o+=`        // Branch ${kk}\n        CASE #Br${kk} OF\n`;
+    a.forEach((i,j)=>{o+=`            ${i+1}: // ${steps[i].n}\n`;acts(steps[i]).forEach(x=>o+=`                ${x};\n`);
+     if(j<a.length-1)o+=`                IF ${go(steps[i].c)} THEN #Br${kk} := ${a[j+1]+1}; END_IF;\n`});
+    o+=`        END_CASE;\n`});
+   const all=it.keys.map(kk=>`#Br${kk} = ${it.br[kk][it.br[kk].length-1]+1}`).join(' AND ');
+   const tgt=nx?nx.i+1:(loop?1:id);const jc=steps[it.rows[it.rows.length-1]].c;
+   o+=`        // Convergence: all branches at last step + join condition\n        IF ${all} AND (${go(jc)}) THEN\n            #Step := ${tgt};\n${it.keys.map(kk=>`            #Br${kk} := 0;\n`).join('')}        END_IF;\n\n`}});
+ o+=`    ELSE\n        #Step := 1; // invalid state -> restart\nEND_CASE;\n\n// Reset outputs at start of each scan (or use S/R) so actions are active only in their step.\n// In Manual, a Next pulse is one scan long: press while the condition is true.`;
+ $('scl').textContent=o}
+function dl(t){let c,n,m='text/plain';if(t=='scl'){c=$('scl').textContent;n='sequence.scl'}else{c=$(t).outerHTML;n=t=='svg'?'chain.svg':'timing.svg';m='image/svg+xml'}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:m}));a.download=n;a.click()}
+function cp(){navigator.clipboard.writeText($('scl').textContent)}
+const KEYS=['pn','en','co','ve','dt','pl'];
+function data(){return JSON.stringify({meta:KEYS.map(k=>$(k).value),steps,loop:$('loop').checked,mreq:$('mreq').checked,mode})}
+function setData(d){KEYS.forEach((k,i)=>$(k).value=d.meta[i]);steps=d.steps;$('loop').checked=d.loop;$('mreq').checked=d.mreq!==false;rows();setM(d.mode||'g')}
+function saveJson(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data()],{type:'application/json'}));a.download=($('pn').value||'project')+'.json';a.click()}
+function loadJson(e){const r=new FileReader();r.onload=()=>setData(JSON.parse(r.result));r.readAsText(e.target.files[0])}
+function saveHtml(){const j=data().replace(/</g,'\\u003c');const h='<!DOCTYPE html>'+document.documentElement.outerHTML;
+ const out=h.replace(/\/\*SV\*\/[\s\S]*?\/\*EV\*\//,()=>'/*SV*/'+j+'/*EV*/');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/html'}));a.download=($('pn').value||'sequence')+'.html';a.click()}
+$('dt').value=new Date().toISOString().slice(0,10);
+['pn','en','co','ve','dt','pl'].forEach(k=>$(k).addEventListener('input',render));
+if(window.SAVEDDATA)setData(window.SAVEDDATA);else loadEx();
+</script></body></html>

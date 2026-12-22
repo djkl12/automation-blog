@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Industrial Network Topology Designer</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#38bdf8}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:18px 28px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff}
+header h1{margin:0 0 4px;font-size:24px}header p{margin:0 0 10px;opacity:.85;font-size:13px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.meta label{font-size:11px;opacity:.85;display:block}
+.meta input{width:100%;padding:6px 8px;border:0;border-radius:6px;background:rgba(255,255,255,.2);color:#fff}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 28px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+button{background:var(--acc);color:#04202e;border:0;padding:8px 13px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px}
+button.s{background:var(--card);color:var(--txt);border:1px solid var(--line)}button:hover{filter:brightness(1.15)}
+main{padding:18px 28px;display:grid;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto}
+h2{margin:0 0 12px;font-size:17px;color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:4px;text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}
+input,select{background:#0b1222;color:var(--txt);border:1px solid var(--line);border-radius:5px;padding:5px;font-size:13px;width:100%}
+input.bad,select.bad{border-color:#ef4444;background:#3b1219}
+input:disabled{opacity:.35}
+.dev{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px;background:#17233a}
+.dh{display:grid;grid-template-columns:1.3fr 1fr 1.6fr auto;gap:8px;margin-bottom:8px;align-items:center}
+.dd{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}.dd label{font-size:11px;color:var(--mut);display:block}.dd .cb{display:flex;align-items:center;gap:6px;color:#fca5a5;font-weight:600;font-size:13px;margin-top:16px}.dd .cb input{width:auto}
+.pb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mut)}.pb input[type=number]{width:60px}.pb select{width:auto}td input[type=checkbox]{width:auto}
+.iss{font-size:13px;margin:4px 0;display:flex;gap:8px;align-items:flex-start}
+.b{padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#000}.e{background:#f87171}.w{background:#fbbf24}.ok{background:#4ade80}
+.leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12px;color:var(--mut)}
+.leg i{display:inline-block;width:22px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+#dg{overflow:auto}#dg g[data-id]{cursor:move;touch-action:none}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:12px}
+@page{size:A4 landscape;margin:10mm}
+@media print{body{background:#fff;color:#000}.bar,button,#iss-card{display:none!important}.card,.dev{border:1px solid #999;background:#fff}
+header{background:#0369a1!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+input,select{border:0!important;background:#fff!important;color:#000!important;-webkit-appearance:none;appearance:none}
+h2{color:#0369a1}th{color:#333}svg{-webkit-print-color-adjust:exact;print-color-adjust:exact;max-width:100%}.leg{color:#333}#dg{overflow:visible}}
+</style></head><body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<header><h1>Industrial Network Topology Designer</h1><p>PROFINET · PROFIBUS · EtherNet/IP · Modbus · OPC UA · EtherCAT · CANopen and more – multi-port devices, multiple connections</p>
+<div class="meta">
+<div><label>Project name</label><input id="pn" value="Line 1 – Inspection Station"></div>
+<div><label>Customer / Company</label><input id="co" value=""></div>
+<div><label>Engineer</label><input id="en" value="DJ"></div>
+<div><label>Date</label><input id="dt" type="date"></div>
+<div><label>Revision</label><input id="rv" value="Rev 1.0"></div>
+</div></header>
+<div class="bar">
+<button class="s" id="bu" onclick="undo()" title="Ctrl+Z">↶ Undo</button><button class="s" id="br" onclick="redo()" title="Ctrl+Y">↷ Redo</button>
+<button onclick="addDev()">+ Device</button>
+<button onclick="addConn()">+ Connection</button>
+<button onclick="snap();autoArrange();all()">⇅ Auto arrange</button>
+<button class="s" onclick="xlsExport()">Export Excel</button>
+<button class="s" onclick="$('fx').click()">Import Excel</button>
+<button class="s" onclick="saveJSON()">Save JSON</button>
+<button class="s" onclick="$('fj').click()">Load JSON</button>
+<button class="s" onclick="saveSVG()">Save SVG</button>
+<button class="s" onclick="saveHTML()">Save HTML</button>
+<button onclick="window.print()">Save as PDF / Print</button>
+<input type="file" id="fx" accept=".xlsx,.xls,.xml,.csv" hidden><input type="file" id="fj" accept=".json" hidden>
+</div>
+<main>
+<section class="card"><h2>Topology diagram <span style="font-weight:400;color:var(--mut);font-size:12px">(drag blocks to move; Auto arrange resets layout)</span></h2><div id="dg"></div><div class="leg" id="lg"></div></section>
+<section class="card" id="iss-card"><h2>Validation</h2><div id="iss"></div></section>
+<section class="card"><h2>Devices and ports</h2><div id="dv"></div></section>
+<section class="card"><h2>Connections (any port to any port, multiple allowed)</h2>
+<table><thead><tr><th>#</th><th>From device / port</th><th>To device / port</th><th>Protocol</th><th>Cable / note</th><th></th></tr></thead><tbody id="cn"></tbody></table></section>
+</main>
+<footer id="ft"></footer>
+<script type="application/json" id="seed">null</script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="console.warn('SheetJS offline')"></script>
+<script>
+const $=id=>document.getElementById(id);
+const TYPES={PLC:"#22c55e",HMI:"#f472b6",SCADA:"#94a3b8",MES:"#2dd4bf","Customer Level 1":"#38bdf8","Customer Level 2":"#60a5fa","Customer Safety":"#ef4444",Camera:"#fb7185",Robot:"#fb923c",CNC:"#facc15","PN/PN Coupler":"#f59e0b",ROMIS:"#a3e635",Ethus:"#c084fc","IDIP - PC Software":"#34d399","RAWIS - PC Software":"#fbbf24","ROCO - PC Software":"#818cf8",Switch:"#f59e0b",IO:"#38bdf8",Drive:"#a78bfa",Other:"#cbd5e1"};
+const PROTO={
+"PROFINET":{ip:1,c:"#22c55e"},"PROFIsafe":{ip:1,c:"#ef4444"},"EtherNet/IP":{ip:1,c:"#38bdf8"},"CIP Safety":{ip:1,c:"#f97316"},
+"Modbus TCP":{ip:1,c:"#a78bfa"},"OPC UA":{ip:1,c:"#f472b6"},"S7 Communication":{ip:1,c:"#14b8a6"},"MQTT":{ip:1,c:"#eab308"},
+"BACnet/IP":{ip:1,c:"#84cc16"},"CC-Link IE":{ip:1,c:"#06b6d4"},"Ethernet (TCP/UDP)":{ip:1,gen:1,c:"#e2e8f0"},
+"EtherCAT":{eth:1,c:"#fb923c"},"POWERLINK":{eth:1,c:"#c084fc"},"SERCOS III":{eth:1,c:"#fda4af"},
+"PROFIBUS DP":{r:[0,125],multi:1,c:"#60a5fa"},"Modbus RTU":{r:[1,247],multi:1,c:"#d946ef"},"CANopen":{r:[1,127],multi:1,c:"#f59e0b"},
+"DeviceNet":{r:[0,63],multi:1,c:"#34d399"},"AS-Interface":{r:[1,62],multi:1,c:"#facc15"},"HART":{r:[0,63],multi:1,c:"#a3e635"},
+"IO-Link":{c:"#2dd4bf"},"RS-232/485 Serial":{multi:1,c:"#fbbf24"},"Hardwired I/O":{c:"#94a3b8"},"Other":{c:"#cbd5e1"}};
+const PAIRS=[["PROFINET","PROFIsafe"],["EtherNet/IP","CIP Safety"]];
+const ethFam=p=>(PROTO[p]||{}).ip||(PROTO[p]||{}).eth;
+function compat(a,b){if(a===b)return true;if((PROTO[a]||{}).gen&&ethFam(b))return true;if((PROTO[b]||{}).gen&&ethFam(a))return true;
+return PAIRS.some(x=>x.includes(a)&&x.includes(b))}
+const connProto=(a,b)=>(PROTO[a.proto]||{}).gen?b.proto:a.proto;
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+let N=1;const uid=()=>N++;let S=null,bad={},issues=[];const sel=new Set();
+const hist={u:[],r:[]};
+function updUR(){$("bu").disabled=!hist.u.length;$("br").disabled=!hist.r.length;$("bu").style.opacity=hist.u.length?1:.4;$("br").style.opacity=hist.r.length?1:.4}
+function snap(){hist.u.push(JSON.stringify(S));if(hist.u.length>100)hist.u.shift();hist.r=[];updUR()}
+function undo(){if(!hist.u.length)return;hist.r.push(JSON.stringify(S));S=JSON.parse(hist.u.pop());all();updUR()}
+function redo(){if(!hist.r.length)return;hist.u.push(JSON.stringify(S));S=JSON.parse(hist.r.pop());all();updUR()}
+document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k=="z"&&!e.shiftKey){e.preventDefault();undo()}else if(k=="y"||(k=="z"&&e.shiftKey)){e.preventDefault();redo()}});
+const BW=230,GAP=50;
+const H=d=>46+d.ports.length*15+8+(d.pn?13:0);
+const D=id=>S.devs.find(d=>d.id===id);
+function P(id){for(const d of S.devs)for(const p of d.ports)if(p.id===id)return{d,p}}
+const ip2n=s=>s.split(".").reduce((a,x)=>a*256+ +x,0);
+const isIP=s=>/^\d{1,3}(\.\d{1,3}){3}$/.test(s)&&s.split(".").every(x=>+x<=255);
+function isMask(s){if(!isIP(s))return false;const n=ip2n(s);const b=n.toString(2).padStart(32,"0");return /^1*0*$/.test(b)&&n!==0}
+
+function sample(){
+const mk=(name,type,desc,ports,x)=>({id:uid(),name,type,desc,pn:"",mf:"",fw:"",loc:"",fs:false,fa:"",ft:"",...(x||{}),x:0,y:0,ports:ports.map(p=>({id:uid(),n:p[0],proto:p[1],addr:p[2]||"",mask:p[3]||(PROTO[p[1]].ip?"255.255.255.0":"")}))});
+const s={devs:[
+mk("plc-s7-1500","PLC","CPU 1515-2 PN",[["X1 P1","PROFINET","192.168.0.1"],["X2 P1","Ethernet (TCP/UDP)","10.10.0.1"],["X3","PROFIBUS DP","2"]],{pn:"6ES7515-2AM02-0AB0",mf:"Siemens",fw:"V2.9",loc:"Cabinet 1"}),
+mk("switch-scalance-1","Switch","SCALANCE XC208",[["P1","PROFINET"],["P2","PROFINET"],["P3","PROFINET"],["P4","PROFINET"],["P5","PROFINET"]]),
+mk("et200sp-1","IO","ET 200SP IM155-6 PN",[["X1 P1","PROFINET","192.168.0.21"]],{pn:"6ES7155-6AU01-0BN0",mf:"Siemens",loc:"Cabinet 1",fs:true,fa:"1001",ft:"150"}),
+mk("drive-g120-1","Drive","SINAMICS G120",[["X150 P1","PROFINET","192.168.0.31"]]),
+mk("hmi-tp1500","HMI","TP1500 Comfort",[["X1","PROFINET","192.168.0.41"]],{pn:"6AV2124-0QC02-0AX1",mf:"Siemens"}),
+mk("camera-inspect-1","Camera","Vision camera",[["ETH","Ethernet (TCP/UDP)","192.168.0.51"]]),
+mk("scada-pc","SCADA","WinCC SCADA",[["ETH1","Ethernet (TCP/UDP)","10.10.0.5"],["ETH2","OPC UA","10.10.1.5"]]),
+mk("dp-valve-1","IO","Valve terminal",[["DP","PROFIBUS DP","5"]]),
+mk("dp-encoder-1","Sensor","Absolute encoder",[["DP","PROFIBUS DP","6"]])],conns:[]};
+const f=(d,p)=>{const dv=s.devs.find(x=>x.name==d);return dv.ports.find(x=>x.n==p).id};
+[["plc-s7-1500","X1 P1","switch-scalance-1","P1"],["switch-scalance-1","P2","et200sp-1","X1 P1"],["switch-scalance-1","P3","drive-g120-1","X150 P1"],
+["switch-scalance-1","P4","hmi-tp1500","X1"],["switch-scalance-1","P5","camera-inspect-1","ETH"],["plc-s7-1500","X2 P1","scada-pc","ETH1"],
+["plc-s7-1500","X3","dp-valve-1","DP"],["plc-s7-1500","X3","dp-encoder-1","DP"]].forEach(c=>s.conns.push({pa:f(c[0],c[1]),pb:f(c[2],c[3]),note:""}));
+return s}
+
+function autoArrange(){
+const ds=S.devs;if(!ds.length)return;const adj={};ds.forEach(d=>adj[d.id]=new Set());
+S.conns.forEach(c=>{const a=P(c.pa),b=P(c.pb);if(a&&b&&a.d!==b.d){adj[a.d.id].add(b.d.id);adj[b.d.id].add(a.d.id)}});
+let roots=ds.filter(d=>d.type=="PLC").map(d=>d.id);if(!roots.length)roots=[ds[0].id];
+const lay={};const q=[];roots.forEach(r=>{lay[r]=0;q.push(r)});
+while(q.length){const x=q.shift();adj[x].forEach(y=>{if(lay[y]===undefined){lay[y]=lay[x]+1;q.push(y)}})}
+const mx=Math.max(0,...Object.values(lay));ds.forEach(d=>{if(lay[d.id]===undefined)lay[d.id]=mx+1});
+const L=[];ds.forEach(d=>{(L[lay[d.id]]=L[lay[d.id]]||[]).push(d)});
+const idx={};const setIdx=()=>L.forEach(a=>a&&a.forEach((d,i)=>idx[d.id]=i));setIdx();
+for(let pass=0;pass<3;pass++){for(let l=1;l<L.length;l++){if(!L[l])continue;
+const bc=d=>{const n=[...adj[d.id]].filter(x=>lay[x]<lay[d.id]);return n.length?n.reduce((s,x)=>s+idx[x],0)/n.length:idx[d.id]};
+L[l].sort((a,b)=>bc(a)-bc(b));setIdx()}}
+const maxW=Math.max(...L.filter(Boolean).map(a=>a.length))*(BW+GAP);let y=30;
+L.forEach(a=>{if(!a)return;const w=a.length*(BW+GAP)-GAP;let x=(maxW-GAP-w)/2+30;const h=Math.max(...a.map(H));
+a.forEach(d=>{d.x=x;d.y=y;x+=BW+GAP});y+=h+120})}
+
+function rp(p,r){let d=`M${p[0][0]},${p[0][1]}`;
+for(let i=1;i<p.length-1;i++){const[x0,y0]=p[i-1],[x1,y1]=p[i],[x2,y2]=p[i+1];const l1=Math.hypot(x1-x0,y1-y0),l2=Math.hypot(x2-x1,y2-y1),k=Math.min(r,l1/2,l2/2);
+if(k<.5){d+=`L${x1},${y1}`;continue}
+d+=`L${x1-(x1-x0)/l1*k},${y1-(y1-y0)/l1*k}Q${x1},${y1} ${x1+(x2-x1)/l2*k},${y1+(y2-y1)/l2*k}`}
+const e=p[p.length-1];return d+`L${e[0]},${e[1]}`}
+
+function draw(){
+const cs=[];S.conns.forEach((c,i)=>{const a=P(c.pa),b=P(c.pb);if(a&&b&&a.d!==b.d)cs.push({c,i,a,b})});
+cs.forEach(o=>{const A=o.a.d,B=o.b.d;
+if(B.y>A.y+H(A)+8){o.ea="b";o.eb="t"}else if(A.y>B.y+H(B)+8){o.ea="t";o.eb="b"}else{o.ea="b";o.eb="b"}});
+const sl={};cs.forEach(o=>{(sl[o.a.d.id+o.ea]=sl[o.a.d.id+o.ea]||[]).push({o,e:"a",d:o.a.d,ox:o.b.d.x});(sl[o.b.d.id+o.eb]=sl[o.b.d.id+o.eb]||[]).push({o,e:"b",d:o.b.d,ox:o.a.d.x})});
+Object.values(sl).forEach(l=>{l.sort((p,q)=>p.ox-q.ox);l.forEach((s,k)=>{s.o["x"+s.e]=s.d.x+BW*(k+1)/(l.length+1)})});
+let svg="",mxX=800,mxY=300;
+cs.forEach(o=>{const A=o.a.d,B=o.b.d;const ya=o.ea=="b"?A.y+H(A):A.y,yb=o.eb=="t"?B.y:B.y+H(B);let pts,ly;
+if(o.ea!=o.eb){const ym=(ya+yb)/2+((o.i%5)-2)*7;pts=[[o.xa,ya],[o.xa,ym],[o.xb,ym],[o.xb,yb]];ly=ym}
+else{const yy=Math.max(ya,yb)+18+(o.i%4)*9;pts=[[o.xa,ya],[o.xa,yy],[o.xb,yy],[o.xb,yb]];ly=yy;mxY=Math.max(mxY,yy+30)}
+const ok=compat(o.a.p.proto,o.b.p.proto),pr=connProto(o.a.p,o.b.p),col=ok?(PROTO[pr]||{}).c||"#999":"#ef4444";
+const dash=(PROTO[pr]||{}).multi?' stroke-dasharray="7 4"':"";
+svg+=`<path d="${rp(pts,8)}" fill="none" stroke="${col}" stroke-width="2.5"${dash}/>`;
+svg+=`<circle cx="${o.xa}" cy="${ya}" r="4.5" fill="${col}"/><circle cx="${o.xb}" cy="${yb}" r="4.5" fill="${col}"/>`;
+const lx=(o.xa+o.xb)/2+(o.xa==o.xb?26:0);
+svg+=`<text x="${lx}" y="${ly-4}" text-anchor="middle" font-size="10" font-weight="700" fill="${col}" stroke="#0b1222" stroke-width="4" paint-order="stroke">${esc(ok?pr:"MISMATCH")}</text>`});
+S.devs.forEach(d=>{const h=H(d),c=TYPES[d.type]||"#999";mxX=Math.max(mxX,d.x+BW+40);mxY=Math.max(mxY,d.y+h+40);
+svg+=`<g data-id="${d.id}"><rect x="${d.x}" y="${d.y}" width="${BW}" height="${h}" rx="10" fill="#1e293b" stroke="${bad["dn"+d.id]?"#ef4444":c}" stroke-width="2.5"/>
+<text x="${d.x+10}" y="${d.y+15}" fill="${c}" font-size="10" font-weight="700">${esc(d.type.toUpperCase())}</text>${d.fs?`<text x="${d.x+BW-10}" y="${d.y+15}" text-anchor="end" fill="#ef4444" font-size="10" font-weight="700">PROFIsafe F-${esc(d.fa)}</text>`:""}
+<text x="${d.x+10}" y="${d.y+33}" fill="#e2e8f0" font-size="13" font-weight="700">${esc(d.name)}</text>
+${d.pn?`<text x="${d.x+10}" y="${d.y+46}" fill="#94a3b8" font-size="9.5">P/N ${esc(d.pn)}</text>`:""}<line x1="${d.x+6}" x2="${d.x+BW-6}" y1="${d.y+40+(d.pn?13:0)}" y2="${d.y+40+(d.pn?13:0)}" stroke="#334155"/>`;
+d.ports.forEach((p,i)=>{const yy=d.y+54+(d.pn?13:0)+i*15,pc=(PROTO[p.proto]||{}).c||"#999";const t=`${p.n} · ${p.proto}${p.addr?" "+p.addr:""}`;
+svg+=`<circle cx="${d.x+14}" cy="${yy-3}" r="4" fill="${pc}"/><text x="${d.x+24}" y="${yy}" fill="#cbd5e1" font-size="10.5">${esc(t.length>36?t.slice(0,35)+"…":t)}</text>`});
+svg+=`</g>`});
+$("dg").innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${mxX} ${mxY}" width="${mxX}" style="max-width:100%;height:auto;display:block"><rect width="100%" height="100%" fill="#0b1222" rx="10"/>${svg}</svg>`;
+const used=new Set();S.devs.forEach(d=>d.ports.forEach(p=>used.add(p.proto)));
+$("lg").innerHTML=[...used].map(p=>`<span><i style="background:${(PROTO[p]||{}).c}"></i>${esc(p)}</span>`).join("")+`<span>Dashed line = multidrop fieldbus</span>`}
+
+function validate(){
+issues=[];bad={};const E=(m,k)=>{issues.push({s:"e",m});if(k&&!bad[k])bad[k]=m},W=(m,k)=>{issues.push({s:"w",m});if(k&&!bad[k])bad[k]=m};
+const names={},ipUse={};
+S.devs.forEach(d=>{const nm=d.name.trim();
+if(!nm)E("A device has no name","dn"+d.id);else{const l=nm.toLowerCase();if(names[l])E(`Duplicate device name "${nm}"`,"dn"+d.id);names[l]=1;
+if(d.ports.some(p=>p.proto=="PROFINET"||p.proto=="PROFIsafe")){
+if(nm.length>240||!/^[a-z0-9]([a-z0-9\-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]{0,62}[a-z0-9])?)*$/.test(nm))E(`"${nm}": PROFINET name must use lowercase a-z, 0-9, "-" and "." only (no spaces or underscores)`,"dn"+d.id);
+else if(/^\d+\.\d+\.\d+\.\d+$/.test(nm)||/^port-\d{3}/.test(nm))E(`"${nm}": PROFINET name must not look like an IP address or "port-xyz"`,"dn"+d.id)}}
+const dn=nm||"(unnamed)";if(!d.ports.length)W(`${dn} has no ports`,"dn"+d.id);
+const pn={};d.ports.forEach(p=>{const k="pn"+p.id,n=p.n.trim().toLowerCase();
+if(!n)E(`${dn}: a port has no name`,k);else if(pn[n])E(`${dn}: duplicate port name "${p.n}"`,k);pn[n]=1;
+const pr=PROTO[p.proto]||{},a=p.addr.trim(),ka="pa"+p.id;
+if(pr.ip){if(!a){if(d.type!="Switch")W(`${dn}/${p.n}: no IP address`,ka)}
+else if(!isIP(a))E(`${dn}/${p.n}: invalid IP "${a}"`,ka);
+else{const n=ip2n(a),f=Math.floor(n/16777216);
+if(f==0||f==127||f>=224)E(`${dn}/${p.n}: reserved IP ${a}`,ka);
+else if(!isMask(p.mask))E(`${dn}/${p.n}: invalid subnet mask "${p.mask}"`,"pm"+p.id);
+else{const m=ip2n(p.mask),net=(n&m)>>>0,bc=(net|~m)>>>0;if(m<4294967294&&(n===net||n===bc))E(`${dn}/${p.n}: ${a} is the network or broadcast address`,ka)}
+(ipUse[a]=ipUse[a]||[]).push(p.id)}}
+else if(pr.r){if(!/^\d+$/.test(a)||+a<pr.r[0]||+a>pr.r[1])E(`${dn}/${p.n}: ${p.proto} address must be ${pr.r[0]}–${pr.r[1]}`,ka)}})});
+Object.entries(ipUse).forEach(([ip,l])=>{if(l.length>1)l.forEach(id=>{const x=P(id);E(`Duplicate IP ${ip} (${x.d.name}/${x.p.n})`,"pa"+id)})});
+const fas={};S.devs.forEach(d=>{if(!d.fs)return;const a=(d.fa||"").trim(),k="fa"+d.id,dn=d.name||"(unnamed)";
+if(!/^\d+$/.test(a)||+a<1||+a>65534)E(`${dn}: PROFIsafe F-destination address must be 1–65534`,k);
+else if(fas[a]){E(`Duplicate F-destination address ${a} (${fas[a]} and ${dn})`,k)}else fas[a]=dn;
+if(d.ft&&(!/^\d+$/.test(d.ft)||+d.ft<1||+d.ft>65535))E(`${dn}: F-monitoring time must be a number in ms`,"ft"+d.id);
+if(!d.ports.some(p=>p.proto=="PROFINET"||p.proto=="PROFIsafe"))E(`${dn}: PROFIsafe device needs a PROFINET or PROFIsafe port`,"dn"+d.id)});
+const seen={},use={},peers={};
+S.conns.forEach((c,i)=>{const a=P(c.pa),b=P(c.pb),k="cs"+i;
+if(!a||!b){E(`Connection ${i+1}: select both ends`,k);return}
+if(c.pa===c.pb){E(`Connection ${i+1}: both ends are the same port`,k);return}
+if(a.d===b.d)W(`Connection ${i+1}: both ports are on ${a.d.name}`,k);
+const key=[c.pa,c.pb].sort().join("-");if(seen[key])E(`Connection ${i+1}: duplicate of connection ${seen[key]}`,k);else seen[key]=i+1;
+if(!compat(a.p.proto,b.p.proto))E(`Connection ${i+1}: protocol mismatch ${a.p.proto} ↔ ${b.p.proto}`,k);
+use[c.pa]=(use[c.pa]||0)+1;use[c.pb]=(use[c.pb]||0)+1;
+(peers[c.pa]=peers[c.pa]||[]).push(c.pb);(peers[c.pb]=peers[c.pb]||[]).push(c.pa);
+const ia=a.p.addr.trim(),ib=b.p.addr.trim();
+if((PROTO[a.p.proto]||{}).ip&&(PROTO[b.p.proto]||{}).ip&&isIP(ia)&&isIP(ib)&&isMask(a.p.mask)&&a.d.type!="Switch"&&b.d.type!="Switch"){
+const m=ip2n(a.p.mask);if(((ip2n(ia)&m)>>>0)!==((ip2n(ib)&m)>>>0)){const pn=a.p.proto=="PROFINET"&&b.p.proto=="PROFINET";
+(pn?E:W)(`Connection ${i+1}: ${ia} and ${ib} are in different subnets${pn?" (PROFINET devices must share a subnet)":" (router needed)"}`,k)}}});
+Object.entries(use).forEach(([id,n])=>{const x=P(+id);if(n>1&&!(PROTO[x.p.proto]||{}).multi)W(`${x.d.name}/${x.p.n} (${x.p.proto}) has ${n} connections`)});
+Object.entries(peers).forEach(([id,l])=>{if(l.length<2)return;const q=P(+id);if(!(PROTO[q.p.proto]||{}).r)return;const m={};
+l.forEach(pid=>{const x=P(pid);if(x.p.proto!==q.p.proto)return;const a=x.p.addr.trim();if(a===""||!/^\d+$/.test(a))return;
+if(m[a]){E(`Duplicate ${x.p.proto} address ${a} on bus of ${q.d.name}/${q.p.n}`,"pa"+x.p.id);E(`Duplicate ${x.p.proto} address ${a} on bus of ${q.d.name}/${q.p.n}`,"pa"+m[a])}m[a]=x.p.id})})}
+
+function showIssues(){const e=issues.filter(i=>i.s=="e").length,w=issues.length-e;
+$("iss").innerHTML=(issues.length?`<div class="iss"><span class="b e">${e} errors</span><span class="b w">${w} warnings</span></div>`:`<div class="iss"><span class="b ok">OK</span> No problems found</div>`)+
+issues.map(i=>`<div class="iss"><span class="b ${i.s}">${i.s=="e"?"ERROR":"WARN"}</span>${esc(i.m)}</div>`).join("")}
+function applyBad(){document.querySelectorAll("[data-k]").forEach(el=>{const m=bad[el.dataset.k];el.classList.toggle("bad",!!m);el.title=m||""})}
+
+function portOpts(sel){return `<option value="">— select —</option>`+S.devs.map(d=>d.ports.map(p=>`<option value="${p.id}" ${p.id===sel?"selected":""}>${esc(d.name)} / ${esc(p.n)} [${esc(p.proto)}]</option>`).join("")).join("")}
+function tbl(){
+$("dv").innerHTML=S.devs.map(d=>`<div class="dev"><div class="dh">
+<input data-k="dn${d.id}" value="${esc(d.name)}" placeholder="device name" onchange="setD(${d.id},'name',this.value,1)">
+<select onchange="setD(${d.id},'type',this.value,1)">${Object.keys(TYPES).map(k=>`<option ${k==d.type?"selected":""}>${esc(k)}</option>`).join("")}</select>
+<input value="${esc(d.desc)}" placeholder="description" onchange="setD(${d.id},'desc',this.value,1)">
+<button class="s" onclick="delDev(${d.id})">Delete device</button></div>
+<div class="dd">
+<div><label>Part number</label><input value="${esc(d.pn)}" onchange="setD(${d.id},'pn',this.value,1)"></div>
+<div><label>Manufacturer</label><input value="${esc(d.mf)}" onchange="setD(${d.id},'mf',this.value)"></div>
+<div><label>Firmware / version</label><input value="${esc(d.fw)}" onchange="setD(${d.id},'fw',this.value)"></div>
+<div><label>Location (cabinet / station)</label><input value="${esc(d.loc)}" onchange="setD(${d.id},'loc',this.value)"></div>
+<label class="cb"><input type="checkbox" ${d.fs?"checked":""} onchange="setD(${d.id},'fs',this.checked,1)"> PROFIsafe device (F)</label>
+<div><label>F-destination address (1–65534)</label><input data-k="fa${d.id}" value="${esc(d.fa)}" ${d.fs?"":"disabled"} onchange="setD(${d.id},'fa',this.value)"></div>
+<div><label>F-monitoring time (ms)</label><input data-k="ft${d.id}" value="${esc(d.ft)}" ${d.fs?"":"disabled"} onchange="setD(${d.id},'ft',this.value)"></div></div>
+<div class="pb">Add <input type="number" min="1" max="64" value="1" id="cnt${d.id}"> × <select id="pp${d.id}">${Object.keys(PROTO).map(k=>`<option>${esc(k)}</option>`).join("")}</select>
+<button class="s" onclick="addPorts(${d.id})">+ Port(s)</button> | Selected ports:
+<select id="bp${d.id}">${Object.keys(PROTO).map(k=>`<option>${esc(k)}</option>`).join("")}</select>
+<button class="s" onclick="bulkProto(${d.id})">Set protocol</button><button class="s" onclick="bulkDel(${d.id})">Delete selected</button></div>
+<table><thead><tr><th style="width:28px"><input type="checkbox" onchange="selAll(${d.id},this.checked)"></th><th style="width:17%">Port</th><th style="width:26%">Protocol</th><th style="width:26%">Address / IP / station</th><th style="width:21%">Subnet mask</th><th></th></tr></thead><tbody>
+${d.ports.map(p=>`<tr><td><input type="checkbox" ${sel.has(p.id)?"checked":""} onchange="tog(${p.id},this.checked)"></td><td><input data-k="pn${p.id}" value="${esc(p.n)}" onchange="setP(${p.id},'n',this.value,1)"></td>
+<td><select onchange="setP(${p.id},'proto',this.value,1)">${Object.keys(PROTO).map(k=>`<option ${k==p.proto?"selected":""}>${esc(k)}</option>`).join("")}</select></td>
+<td><input data-k="pa${p.id}" value="${esc(p.addr)}" placeholder="${(PROTO[p.proto]||{}).ip?"192.168.0.x":(PROTO[p.proto]||{}).r?(PROTO[p.proto].r[0]+"–"+PROTO[p.proto].r[1]):""}" onchange="setP(${p.id},'addr',this.value)"></td>
+<td><input data-k="pm${p.id}" value="${esc(p.mask)}" ${(PROTO[p.proto]||{}).ip?"":"disabled"} onchange="setP(${p.id},'mask',this.value)"></td>
+<td><button class="s" onclick="delPort(${p.id})">✕</button></td></tr>`).join("")}</tbody></table></div>`).join("");
+$("cn").innerHTML=S.conns.map((c,i)=>{const a=P(c.pa),b=P(c.pb);return `<tr><td>${i+1}</td>
+<td><select data-k="cs${i}" onchange="setC(${i},'pa',this.value)">${portOpts(c.pa)}</select></td>
+<td><select onchange="setC(${i},'pb',this.value)">${portOpts(c.pb)}</select></td>
+<td>${a&&b?esc(connProto(a.p,b.p)):""}</td>
+<td><input value="${esc(c.note)}" placeholder="e.g. Cat6a 5 m" onchange="setC(${i},'note',this.value)"></td>
+<td><button class="s" onclick="delConn(${i})">✕</button></td></tr>`}).join("")}
+function refresh(){validate();draw();showIssues();applyBad()}
+function all(){validate();tbl();draw();showIssues();applyBad()}
+function setD(id,k,v,full){snap();const d=D(id);d[k]=typeof v=='string'?v.trim():v;full?all():refresh()}
+function setP(id,k,v,full){snap();const x=P(id).p;x[k]=v.trim();if(k=="proto"&&(PROTO[v]||{}).ip&&!x.mask)x.mask="255.255.255.0";full||k=="proto"?all():refresh()}
+function setC(i,k,v){snap();S.conns[i][k]=k=="note"?v:(v?+v:null);all()}
+function addDev(){snap();const bot=Math.max(0,...S.devs.map(d=>d.y+H(d)));S.devs.push({id:uid(),name:"device-"+(S.devs.length+1),type:"IO",desc:"",pn:"",mf:"",fw:"",loc:"",fs:false,fa:"",ft:"",x:30,y:bot+120,ports:[{id:uid(),n:"X1",proto:"PROFINET",addr:"192.168.0."+(60+S.devs.length),mask:"255.255.255.0"}]});all()}
+function addPort(id){snap();const d=D(id);d.ports.push({id:uid(),n:"X"+(d.ports.length+1),proto:"Ethernet (TCP/UDP)",addr:"",mask:"255.255.255.0"});all()}
+function delPort(id){snap();S.devs.forEach(d=>d.ports=d.ports.filter(p=>p.id!==id));S.conns=S.conns.filter(c=>c.pa!==id&&c.pb!==id);all()}
+function delDev(id){snap();const d=D(id);const ids=d.ports.map(p=>p.id);S.conns=S.conns.filter(c=>!ids.includes(c.pa)&&!ids.includes(c.pb));S.devs=S.devs.filter(x=>x.id!==id);all()}
+function delConn(i){snap();S.conns.splice(i,1);all()}
+function tog(id,v){v?sel.add(id):sel.delete(id)}
+function selAll(did,v){D(did).ports.forEach(p=>v?sel.add(p.id):sel.delete(p.id));tbl();applyBad()}
+function addPorts(did){const d=D(did),n=Math.max(1,Math.min(64,+$("cnt"+did).value||1)),pr=$("pp"+did).value;snap();
+for(let i=0;i<n;i++)d.ports.push({id:uid(),n:"X"+(d.ports.length+1),proto:pr,addr:"",mask:PROTO[pr].ip?"255.255.255.0":""});all()}
+function bulkProto(did){const pr=$("bp"+did).value,ps=D(did).ports.filter(p=>sel.has(p.id));if(!ps.length){alert("Tick one or more ports first");return}
+snap();ps.forEach(p=>{p.proto=pr;if(PROTO[pr].ip&&!p.mask)p.mask="255.255.255.0"});all()}
+function bulkDel(did){const d=D(did),ids=d.ports.filter(p=>sel.has(p.id)).map(p=>p.id);if(!ids.length){alert("Tick one or more ports first");return}
+snap();d.ports=d.ports.filter(p=>!ids.includes(p.id));S.conns=S.conns.filter(c=>!ids.includes(c.pa)&&!ids.includes(c.pb));ids.forEach(i=>sel.delete(i));all()}
+function addConn(){snap();S.conns.push({pa:null,pb:null,note:""});all()}
+
+let drag=null;
+function svgPt(e){const s=$("dg").querySelector("svg"),p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse())}
+$("dg").addEventListener("pointerdown",e=>{const g=e.target.closest("[data-id]");if(!g)return;const d=D(+g.dataset.id),pt=svgPt(e);drag={d,dx:pt.x-d.x,dy:pt.y-d.y};e.preventDefault()});
+window.addEventListener("pointermove",e=>{if(!drag)return;if(!drag.m){snap();drag.m=1}const pt=svgPt(e);drag.d.x=Math.max(10,pt.x-drag.dx);drag.d.y=Math.max(10,pt.y-drag.dy);draw()});
+window.addEventListener("pointerup",()=>drag=null);
+
+const meta=()=>({pn:$("pn").value,co:$("co").value,en:$("en").value,dt:$("dt").value,rv:$("rv").value});
+function setMeta(m){Object.entries(m||{}).forEach(([k,v])=>{if($(k))$(k).value=v})}
+function dl(n,c,m){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([c],{type:m}));a.download=n;a.click()}
+const stamp=()=>($("pn").value||"topology").replace(/[^\w\-]+/g,"_");
+function saveJSON(){dl(stamp()+".json",JSON.stringify({meta:meta(),...S},null,2),"application/json")}
+function loadState(j){S={devs:j.devs,conns:j.conns};S.devs.forEach(d=>{d.pn=d.pn||'';d.mf=d.mf||'';d.fw=d.fw||'';d.loc=d.loc||'';d.fs=!!d.fs;d.fa=d.fa||'';d.ft=d.ft||'';if(d.type=='PC/SCADA')d.type='SCADA'});N=1+Math.max(0,...S.devs.flatMap(d=>[d.id,...d.ports.map(p=>p.id)]));setMeta(j.meta);all()}
+$("fj").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{snap();loadState(JSON.parse(r.result))}catch(x){alert("Invalid JSON: "+x.message)}};r.readAsText(f);e.target.value=""};
+function saveSVG(){dl(stamp()+".svg",$("dg").querySelector("svg").outerHTML,"image/svg+xml")}
+function saveHTML(){document.querySelectorAll("input[id]").forEach(i=>i.setAttribute("value",i.value));
+$("seed").textContent=JSON.stringify({meta:meta(),...S}).replace(/</g,"\\u003c");
+dl(stamp()+".html","<!DOCTYPE html>\n"+document.documentElement.outerHTML,"text/html")}
+
+function rows(){const dv=[["Device","Type","Description","Part number","Manufacturer","Firmware","Location","PROFIsafe","F-destination address","F-monitoring time (ms)","Port","Protocol","Address / IP / Station","Subnet mask"]];
+S.devs.forEach(d=>{const b=[d.name,d.type,d.desc,d.pn,d.mf,d.fw,d.loc,d.fs?"Yes":"No",d.fa,d.ft];if(!d.ports.length)dv.push([...b,"","","",""]);d.ports.forEach(p=>dv.push([...b,p.n,p.proto,p.addr,p.mask]))});
+const cn=[["From device","From port","To device","To port","Protocol","Note"]];
+S.conns.forEach(c=>{const a=P(c.pa),b=P(c.pb);if(a&&b)cn.push([a.d.name,a.p.n,b.d.name,b.p.n,connProto(a.p,b.p),c.note])});
+const m=meta();return{Devices:dv,Connections:cn,Info:[["Project name",m.pn],["Company",m.co],["Engineer",m.en],["Date",m.dt],["Revision",m.rv]]}}
+function toXML(R){const e=x=>String(x??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+return `<?xml version="1.0"?>\n<?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">`+
+Object.entries(R).map(([n,r])=>`<Worksheet ss:Name="${n}"><Table>`+r.map(row=>`<Row>`+row.map(v=>`<Cell><Data ss:Type="String">${e(v)}</Data></Cell>`).join("")+`</Row>`).join("")+`</Table></Worksheet>`).join("")+`</Workbook>`}
+function parseXML(t){const doc=new DOMParser().parseFromString(t,"text/xml"),R={};
+[...doc.getElementsByTagName("Worksheet")].forEach(ws=>{const nm=ws.getAttribute("ss:Name")||ws.getAttribute("Name");const rs=[];
+[...ws.getElementsByTagName("Row")].forEach(r=>{const row=[];let i=0;[...r.getElementsByTagName("Cell")].forEach(c=>{const ix=c.getAttribute("ss:Index");if(ix)i=+ix-1;const dd=c.getElementsByTagName("Data")[0];row[i++]=dd?dd.textContent:""});rs.push(row)});R[nm]=rs});return R}
+function xlsExport(){const R=rows();
+if(typeof XLSX!="undefined"){const wb=XLSX.utils.book_new();Object.entries(R).forEach(([n,r])=>{const ws=XLSX.utils.aoa_to_sheet(r);ws["!cols"]=r[0].map(()=>({wch:24}));XLSX.utils.book_append_sheet(wb,ws,n)});XLSX.writeFile(wb,stamp()+".xlsx")}
+else dl(stamp()+".xml",toXML(R),"application/xml")}
+function fromRows(R){const g=n=>{const k=Object.keys(R).find(x=>x.toLowerCase()==n);return k?R[k].slice(1):[]};
+const t=v=>String(v??"").trim(),devs=[],map={};
+const dk=Object.keys(R).find(x=>x.toLowerCase()=="devices"),hdr=((R[dk]||[[]])[0]||[]).map(x=>t(x).toLowerCase());
+const v=(r,n)=>{const i=hdr.indexOf(n);return i<0?"":t(r[i])};
+g("devices").forEach(r=>{const n=v(r,"device");if(!n)return;let d=map[n];
+if(!d){let ty=v(r,"type");if(ty=="PC/SCADA")ty="SCADA";d={id:uid(),name:n,type:TYPES[ty]?ty:"Other",desc:v(r,"description"),pn:v(r,"part number"),mf:v(r,"manufacturer"),fw:v(r,"firmware"),loc:v(r,"location"),fs:/^(yes|true|1|x)$/i.test(v(r,"profisafe")),fa:v(r,"f-destination address"),ft:v(r,"f-monitoring time (ms)"),x:0,y:0,ports:[]};map[n]=d;devs.push(d)}
+const pn=v(r,"port"),pt=v(r,"protocol");
+if(pn||pt){const pr=PROTO[pt]?pt:"Other";d.ports.push({id:uid(),n:pn,proto:pr,addr:v(r,"address / ip / station"),mask:v(r,"subnet mask")||(PROTO[pr].ip?"255.255.255.0":"")})}});
+const conns=[];let skip=0;g("connections").forEach(r=>{if(!t(r[0]))return;const a=map[t(r[0])],b=map[t(r[2])];const pa=a&&a.ports.find(p=>p.n==t(r[1])),pb=b&&b.ports.find(p=>p.n==t(r[3]));
+if(pa&&pb)conns.push({pa:pa.id,pb:pb.id,note:t(r[5])});else skip++});
+const m={};g("info").forEach(r=>{const k={"project name":"pn","company":"co","engineer":"en","date":"dt","revision":"rv"}[t(r[0]).toLowerCase()];if(k)m[k]=t(r[1])});
+if(!devs.length)throw new Error("No 'Devices' sheet found");
+snap();S={devs,conns};setMeta(m);autoArrange();all();if(skip)alert(skip+" connection row(s) skipped: device or port name not found.")}
+$("fx").onchange=async e=>{const f=e.target.files[0];if(!f)return;let R;
+try{if(f.name.toLowerCase().endsWith(".xml"))R=parseXML(await f.text());
+else if(typeof XLSX!="undefined"){const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});R={};wb.SheetNames.forEach(s=>R[s]=XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,defval:""}))}
+else throw new Error("Excel library not loaded (offline). Use the .xml (Excel 2003 XML) export instead.");
+fromRows(R)}catch(x){alert("Import failed: "+x.message)}e.target.value=""};
+
+$("dt").valueAsDate=new Date();
+const seed=JSON.parse($("seed").textContent);
+if(seed){loadState(seed)}else{S=sample();autoArrange();all()}updUR();
+$("ft").textContent="PROFINET names: lowercase, unique. IPs unique per project. Fieldbus addresses unique per bus.";
+</script></body></html>

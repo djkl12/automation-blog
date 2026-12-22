@@ -1,13 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://djkl12.github.io/automation-blog/</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/about.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles/plc-programming.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles/tia-portal.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles/opc-ua.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles/profinet-naming.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles/motion-control.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles/machine-safety.html</loc></url>
-<url><loc>https://djkl12.github.io/automation-blog/articles/ai-automation.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/about.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles/plc-programming.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles/tia-portal.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles/opc-ua.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles/profinet-naming.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles/motion-control.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles/machine-safety.html</loc></url>
+<url><loc>https://YOUR-USERNAME.github.io/automation-blog/articles/ai-automation.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/block_diagram_builder.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/flowchart_builder.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/mermaid_editor.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/grafcet.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/network_topology_designer.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/Sequence_Parallel_Timing_Generator.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/scaling_calculator.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/scaling_dashboard.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/Unit_Conversion_Help.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/number_base_converter.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/drive_motor_calculator.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/PLC_Password_Generator.html</loc></url>
+<url><loc>https://djkl12.github.io/automation-blog/tools/oee_dashboard.html</loc></url>
 </urlset>

@@ -8,7 +8,8 @@
       "function block",
       "iec 61131-3"
     ],
-    "url": "articles/plc-programming.html"
+    "url": "articles/plc-programming.html",
+    "type": "article"
   },
   {
     "title": "TIA Portal Project Structure Best Practices",
@@ -19,7 +20,8 @@
       "library",
       "naming"
     ],
-    "url": "articles/tia-portal.html"
+    "url": "articles/tia-portal.html",
+    "type": "article"
   },
   {
     "title": "OPC UA Basics for PLC Engineers",
@@ -31,7 +33,8 @@
       "node",
       "security"
     ],
-    "url": "articles/opc-ua.html"
+    "url": "articles/opc-ua.html",
+    "type": "article"
   },
   {
     "title": "PROFINET Device Naming and IP Planning",
@@ -42,7 +45,8 @@
       "ip",
       "device name"
     ],
-    "url": "articles/profinet-naming.html"
+    "url": "articles/profinet-naming.html",
+    "type": "article"
   },
   {
     "title": "Getting Started with Motion Control",
@@ -54,7 +58,8 @@
       "homing",
       "technology object"
     ],
-    "url": "articles/motion-control.html"
+    "url": "articles/motion-control.html",
+    "type": "article"
   },
   {
     "title": "STO and SS1: Choosing the Stop Function",
@@ -66,7 +71,8 @@
       "safety",
       "iso 13849"
     ],
-    "url": "articles/machine-safety.html"
+    "url": "articles/machine-safety.html",
+    "type": "article"
   },
   {
     "title": "AI Assistants for Automation Engineers",
@@ -77,6 +83,161 @@
       "documentation",
       "assistant"
     ],
-    "url": "articles/ai-automation.html"
+    "url": "articles/ai-automation.html",
+    "type": "article"
+  },
+  {
+    "title": "PLC Block Diagram Builder",
+    "category": "Diagrams & Documentation",
+    "description": "Draw PLC block and system diagrams for manuals and design reviews.",
+    "keywords": [
+      "block diagram",
+      "documentation"
+    ],
+    "url": "tools/block_diagram_builder.html",
+    "type": "tool"
+  },
+  {
+    "title": "Flowchart Builder",
+    "category": "Diagrams & Documentation",
+    "description": "Build process and logic flowcharts and export them for documents.",
+    "keywords": [
+      "flowchart",
+      "logic"
+    ],
+    "url": "tools/flowchart_builder.html",
+    "type": "tool"
+  },
+  {
+    "title": "Mermaid Visual Builder",
+    "category": "Diagrams & Documentation",
+    "description": "Create Mermaid diagrams visually and copy the code.",
+    "keywords": [
+      "mermaid",
+      "diagram"
+    ],
+    "url": "tools/mermaid_editor.html",
+    "type": "tool"
+  },
+  {
+    "title": "GRAFCET Sequence Builder",
+    "category": "Diagrams & Documentation",
+    "description": "Design GRAFCET step chains for sequential control.",
+    "keywords": [
+      "grafcet",
+      "sequence",
+      "steps"
+    ],
+    "url": "tools/grafcet.html",
+    "type": "tool"
+  },
+  {
+    "title": "Industrial Network Topology Designer",
+    "category": "Industrial Communication",
+    "description": "Plan PLC, drive and device network layouts.",
+    "keywords": [
+      "network",
+      "topology",
+      "profinet"
+    ],
+    "url": "tools/network_topology_designer.html",
+    "type": "tool"
+  },
+  {
+    "title": "Sequence, Parallel Branch & Timing Generator",
+    "category": "PLC Programming",
+    "description": "Generate sequence, parallel branch and timing logic.",
+    "keywords": [
+      "sequence",
+      "timing",
+      "scl"
+    ],
+    "url": "tools/Sequence_Parallel_Timing_Generator.html",
+    "type": "tool"
+  },
+  {
+    "title": "Scaling Calculator (NORM_X / SCALE_X)",
+    "category": "Scaling & Conversion",
+    "description": "Scale raw analog values to engineering units.",
+    "keywords": [
+      "scaling",
+      "norm_x",
+      "scale_x",
+      "analog"
+    ],
+    "url": "tools/scaling_calculator.html",
+    "type": "tool"
+  },
+  {
+    "title": "Analog Scaling Dashboard",
+    "category": "Scaling & Conversion",
+    "description": "Dashboard for multiple analog scaling channels with NORM_X and SCALE_X.",
+    "keywords": [
+      "scaling",
+      "dashboard",
+      "analog"
+    ],
+    "url": "tools/scaling_dashboard.html",
+    "type": "tool"
+  },
+  {
+    "title": "Unit Conversion Help File",
+    "category": "Scaling & Conversion",
+    "description": "Pressure, flow, temperature, speed, length, torque and power conversions with SCL output.",
+    "keywords": [
+      "units",
+      "conversion",
+      "scl"
+    ],
+    "url": "tools/Unit_Conversion_Help.html",
+    "type": "tool"
+  },
+  {
+    "title": "Number Base Converter",
+    "category": "Scaling & Conversion",
+    "description": "Convert between binary, decimal and hexadecimal values.",
+    "keywords": [
+      "binary",
+      "hex",
+      "converter"
+    ],
+    "url": "tools/number_base_converter.html",
+    "type": "tool"
+  },
+  {
+    "title": "Drive and Motor Calculator",
+    "category": "Drives & Motion",
+    "description": "Motor and drive calculations for sizing and speed.",
+    "keywords": [
+      "drive",
+      "motor",
+      "calculator"
+    ],
+    "url": "tools/drive_motor_calculator.html",
+    "type": "tool"
+  },
+  {
+    "title": "PLC / OT Password Generator",
+    "category": "Cybersecurity",
+    "description": "Generate strong passwords for PLC and OT systems.",
+    "keywords": [
+      "password",
+      "security",
+      "ot"
+    ],
+    "url": "tools/PLC_Password_Generator.html",
+    "type": "tool"
+  },
+  {
+    "title": "OEE Dashboard (SCAN-R Inspection)",
+    "category": "Production & OEE",
+    "description": "Overall equipment effectiveness dashboard for an inspection line.",
+    "keywords": [
+      "oee",
+      "dashboard",
+      "inspection"
+    ],
+    "url": "tools/oee_dashboard.html",
+    "type": "tool"
   }
 ]

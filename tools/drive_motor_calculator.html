@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drive and Motor Calculator</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--ac:#38bdf8;--tx:#e2e8f0;--mut:#94a3b8}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:24px 32px;background:linear-gradient(120deg,#0ea5e9,#6366f1)}
+header h1{margin:0;font-size:1.6rem}header p{margin:4px 0 0;opacity:.9;font-size:.9rem}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 32px}
+button{background:var(--ac);color:#04283a;border:0;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;padding:12px 32px 32px}
+.card{background:var(--card);border-radius:14px;padding:20px;box-shadow:0 4px 16px #0005;animation:in .5s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+h2{margin-top:0;color:var(--ac);font-size:1.1rem}
+label{display:block;font-size:.8rem;color:var(--mut);margin:10px 0 3px}
+input,select{width:100%;padding:8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:var(--tx)}
+.res{margin-top:14px;padding:12px;background:#0f172a;border-left:4px solid var(--ac);border-radius:6px;font-family:Consolas,monospace;font-size:.9rem;line-height:1.6}
+.f{color:var(--mut);font-size:.8rem;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{padding:6px;border-bottom:1px solid #334155;text-align:center}
+footer{padding:16px 32px;color:var(--mut);font-size:.8rem}
+details p{color:var(--mut);font-size:.9rem}summary{cursor:pointer;margin:6px 0}
+@media print{.bar{display:none}body{background:#fff;color:#000}.card{box-shadow:none;border:1px solid #999;background:#fff}.res,input,select{background:#fff;color:#000}h2{color:#036}}
+</style></head><body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<header><h1>⚙️ Drive and Motor Calculator</h1><p>Project: HTML – PLC Help Files | Topic: RPM, Frequency, Pole Pairs, Ramp Time | Author: DJ | Version 1.0</p></header>
+<div class="bar"><button onclick="saveHTML()">💾 Save HTML</button><button onclick="window.print()">📄 Save as PDF</button><button onclick="window.print()">🖨️ Print</button></div>
+<main>
+<section class="card"><h2>1. Synchronous speed from f and poles</h2>
+<label>Frequency f (Hz)</label><input id="a_f" type="number" value="50">
+<label>Number of poles P</label><select id="a_p"><option>2</option><option selected>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select>
+<label>Slip (%)</label><input id="a_s" type="number" value="3">
+<div class="res" id="a_r"></div><div class="f">n<sub>s</sub> = 120·f / P = 60·f / pole pairs; n = n<sub>s</sub>·(1 − slip)</div></section>
+<section class="card"><h2>2. Frequency for target rpm</h2>
+<label>Target synchronous speed (rpm)</label><input id="b_n" type="number" value="1500">
+<label>Number of poles P</label><input id="b_p" type="number" value="4">
+<div class="res" id="b_r"></div><div class="f">f = n·P / 120</div></section>
+<section class="card"><h2>3. Pole count from f and rpm</h2>
+<label>Frequency (Hz)</label><input id="c_f" type="number" value="50">
+<label>Speed (rpm, nameplate or synchronous)</label><input id="c_n" type="number" value="1450">
+<div class="res" id="c_r"></div><div class="f">P = 120·f / n_s, rounded up to the next even number. Pole pairs p = P/2.</div></section>
+<section class="card"><h2>4. Ramp time (drive setting)</h2>
+<label>Ramp-up time from 0 to reference speed (s)</label><input id="d_t" type="number" value="10">
+<label>Reference speed (rpm)</label><input id="d_ref" type="number" value="1500">
+<label>Start speed (rpm)</label><input id="d_n1" type="number" value="0">
+<label>Target speed (rpm)</label><input id="d_n2" type="number" value="1000">
+<div class="res" id="d_r"></div><div class="f">t = T_ramp · |n2 − n1| / n_ref (linear ramp, e.g. Siemens p1120 / p2000)</div></section>
+<section class="card"><h2>5. Ramp time from torque and inertia</h2>
+<label>Total inertia J (kg·m²)</label><input id="e_j" type="number" value="0.05" step="0.001">
+<label>Speed change Δn (rpm)</label><input id="e_n" type="number" value="1450">
+<label>Accelerating torque (Nm)</label><input id="e_t" type="number" value="10">
+<div class="res" id="e_r"></div><div class="f">t = J·Δω / T_acc, Δω = 2π·Δn/60. T_acc = motor torque − load torque.</div></section>
+<section class="card"><h2>Speed table (rpm)</h2>
+<table><tr><th>Poles</th><th>Pairs</th><th>50 Hz</th><th>60 Hz</th></tr></table><table id="tbl"></table></section>
+<section class="card"><h2>6. Torque and power</h2>
+<label>Mechanical power P (kW)</label><input id="g_p" type="number" value="7.5" step="0.1">
+<label>Speed n (rpm)</label><input id="g_n" type="number" value="1450">
+<label>Efficiency η (0-1)</label><input id="g_e" type="number" value="0.9" step="0.01">
+<label>Line voltage U (V)</label><input id="g_u" type="number" value="400">
+<label>Power factor cos φ</label><input id="g_c" type="number" value="0.82" step="0.01">
+<div class="res" id="g_r"></div><div class="f">T = 9550·P(kW)/n(rpm); P = T·2π·n/60; P<sub>in</sub> = P/η; I = P<sub>in</sub>/(√3·U·cosφ)</div></section>
+<section class="card"><h2>7. Torque to power (reverse)</h2>
+<label>Torque T (Nm)</label><input id="h_t" type="number" value="50">
+<label>Speed n (rpm)</label><input id="h_n" type="number" value="1450">
+<div class="res" id="h_r"></div></section>
+<section class="card" style="grid-column:1/-1"><h2>8. SCL conversion block (TIA Portal)</h2>
+<label>Data type</label><select id="s_t"><option>Real</option><option>LReal</option></select>
+<div class="bar" style="padding:10px 0"><button onclick="copySCL()">Copy SCL</button><button onclick="dlSCL()">Download .scl</button></div>
+<pre id="scl" style="background:#0f172a;padding:14px;border-radius:8px;overflow:auto;font-size:.8rem"></pre></section>
+<section class="card" style="grid-column:1/-1"><h2>Help and details</h2>
+<details open><summary><b>Pole pairs and poles</b></summary><p>A motor with 4 poles has 2 pole pairs. Formulas with 120 use total poles P; formulas with 60 use pole pairs p.</p></details>
+<details><summary><b>Slip</b></summary><p>Induction motors run slightly below synchronous speed. Typical slip is 1-5 %. Nameplate rpm (for example 1450) is the rated speed at slip. Synchronous and permanent-magnet motors have no slip.</p></details>
+<details><summary><b>Drive ramp time</b></summary><p>Ramp-up time is normally defined from 0 to the reference speed, not to the target. A smaller step takes proportionally less time. Too short a ramp causes overcurrent or DC-link overvoltage faults; check with the torque/inertia calculation.</p></details>
+<details><summary><b>Torque and power</b></summary><p>Power is proportional to torque times speed. Above base speed (field weakening) torque falls as 1/n at constant power. Rated current uses input power, so efficiency and cos φ matter.</p></details>
+<details><summary><b>SCL block use</b></summary><p>Download the .scl file, then in TIA Portal use Add new external source file, then Generate blocks from source. Call Motor_Calc cyclically or on change. Inputs: frequency (Hz), poles, slip (%), power (kW). Division by zero is guarded.</p></details>
+<details><summary><b>Limits</b></summary><p>All values are theoretical. Use the motor nameplate and drive manual for final settings.</p></details></section>
+</main>
+<footer>Project: HTML | Theoretical values for induction motors; verify against motor nameplate and drive manual.</footer>
+<script>
+const $=i=>document.getElementById(i),v=i=>parseFloat($(i).value),r=(x,d=2)=>isFinite(x)?x.toFixed(d):"–";
+function calc(){
+const f=v("a_f"),P=v("a_p"),s=v("a_s"),ns=120*f/P;
+$("a_r").innerHTML=`Pole pairs: ${P/2}<br>Synchronous: ${r(ns)} rpm<br>Rated (slip ${s}%): ${r(ns*(1-s/100))} rpm`;
+const f2=v("b_n")*v("b_p")/120;$("b_r").innerHTML=`Frequency: ${r(f2)} Hz<br>Pole pairs: ${v("b_p")/2}`;
+const pr=120*v("c_f")/v("c_n"),pe=Math.ceil(pr/2)*2;$("c_r").innerHTML=`Calculated: ${r(pr)} poles<br>Use: ${pe} poles (${pe/2} pole pairs)<br>Synchronous: ${r(120*v("c_f")/pe,0)} rpm`;
+const t=v("d_t")*Math.abs(v("d_n2")-v("d_n1"))/v("d_ref");$("d_r").innerHTML=`Ramp time: ${r(t)} s<br>Acceleration: ${r(Math.abs(v("d_n2")-v("d_n1"))/t,1)} rpm/s`;
+const w=2*Math.PI*v("e_n")/60,te=v("e_j")*w/v("e_t");$("e_r").innerHTML=`Δω: ${r(w)} rad/s<br>Min. ramp time: ${r(te)} s`;}
+document.querySelectorAll("input,select").forEach(e=>e.oninput=calc);calc();
+$("tbl").innerHTML=[2,4,6,8,10,12].map(p=>`<tr><td>${p}</td><td>${p/2}</td><td>${120*50/p}</td><td>${120*60/p}</td></tr>`).join("");
+
+function calc2(){const P=v("g_p"),n=v("g_n"),e=v("g_e"),U=v("g_u"),c=v("g_c"),T=9550*P/n,Pin=P/e,I=Pin*1000/(Math.sqrt(3)*U*c);
+$("g_r").innerHTML=`Torque: ${r(T)} Nm<br>Input power: ${r(Pin)} kW<br>Losses: ${r(Pin-P)} kW<br>Rated current: ${r(I)} A`;
+$("h_r").innerHTML=`Power: ${r(v("h_t")*2*Math.PI*v("h_n")/60/1000)} kW`;
+const t=$("s_t").value;$("scl").textContent=`FUNCTION_BLOCK "Motor_Calc"
+VERSION : 0.1
+VAR_INPUT
+  Freq_Hz : ${t};
+  Poles : Int;
+  Slip_Pct : ${t};
+  Power_kW : ${t};
+  Ramp_Ref_s : ${t};
+  Ref_rpm : ${t};
+  Target_rpm : ${t};
+END_VAR
+VAR_OUTPUT
+  PolePairs : Int;
+  Sync_rpm : ${t};
+  Rated_rpm : ${t};
+  Torque_Nm : ${t};
+  Ramp_Time_s : ${t};
+  Error : Bool;
+END_VAR
+BEGIN
+  Error := (#Poles < 2) OR ((#Poles MOD 2) <> 0) OR (#Ref_rpm <= 0);
+  IF NOT #Error THEN
+    #PolePairs := #Poles / 2;
+    #Sync_rpm := 120.0 * #Freq_Hz / INT_TO_${t.toUpperCase()}(#Poles);
+    #Rated_rpm := #Sync_rpm * (1.0 - #Slip_Pct / 100.0);
+    IF #Rated_rpm > 0.0 THEN
+      #Torque_Nm := 9550.0 * #Power_kW / #Rated_rpm;
+    ELSE
+      #Torque_Nm := 0.0;
+    END_IF;
+    #Ramp_Time_s := #Ramp_Ref_s * ABS(#Target_rpm) / #Ref_rpm;
+  END_IF;
+END_FUNCTION_BLOCK`;}
+$("s_t").onchange=calc2;document.querySelectorAll("input").forEach(e=>e.addEventListener("input",calc2));calc2();
+function copySCL(){navigator.clipboard.writeText($("scl").textContent)}
+function dlSCL(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("scl").textContent],{type:"text/plain"}));a.download="Motor_Calc.scl";a.click()}
+function saveHTML(){const b=new Blob(["<!DOCTYPE html>"+document.documentElement.outerHTML],{type:"text/html"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="drive_motor_calculator.html";a.click()}
+</script></body></html>

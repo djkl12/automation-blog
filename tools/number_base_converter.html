@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number Base Converter</title>
+<style>
+  :root{--bg:#eef2f7;--bg2:#e2e9f3;--card:#fff;--card-b:#e6ebf2;--tx:#142033;--mut:#6a7a90;--ac:#0ea5a4;--ac2:#2563eb;--off:#eaeff6;--off-tx:#8795a8;--err:#e5484d;--errbg:#fff1f1;--shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.07);--r:16px}
+  @media (prefers-color-scheme:dark){:root{--bg:#0c121c;--bg2:#101826;--card:#151e2d;--card-b:#223049;--tx:#e8eef7;--mut:#8fa1b9;--ac:#2dd4bf;--ac2:#60a5fa;--off:#1d2a3f;--off-tx:#6f819b;--err:#ff6b70;--errbg:#2a1517;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0 16px 40px;color:var(--tx);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--bg),var(--bg2)) fixed}
+  .wrap{max-width:1000px;margin:0 auto}
+  header.hero{margin:20px 0 22px;padding:26px 28px;border-radius:20px;color:#fff;background:linear-gradient(135deg,var(--ac2),var(--ac));box-shadow:var(--shadow)}
+  header.hero h1{margin:0 0 6px;font-size:1.7rem;letter-spacing:-.02em}
+  header.hero p{margin:0;opacity:.92;font-size:.95rem}
+  .card{background:var(--card);border:1px solid var(--card-b);border-radius:var(--r);padding:20px 22px;margin-bottom:18px;box-shadow:var(--shadow)}
+  h2{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+  h2::before{content:"";width:4px;height:16px;border-radius:2px;background:linear-gradient(var(--ac2),var(--ac))}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+  label{display:block;font-size:.75rem;font-weight:600;color:var(--mut);margin-bottom:6px}
+  input[type=text]{width:100%;padding:11px 14px;font:500 1rem ui-monospace,"Cascadia Code",Consolas,monospace;color:var(--tx);background:var(--bg);border:1.5px solid var(--card-b);border-radius:12px;outline:none;transition:border-color .15s,box-shadow .15s,background .15s}
+  input[type=text]:hover{border-color:var(--mut)}
+  input[type=text]:focus{border-color:var(--ac);background:var(--card);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 22%,transparent)}
+  input.bad{border-color:var(--err)!important;background:var(--errbg)!important}
+  .note{font-size:.8rem;color:var(--mut);margin-top:10px;line-height:1.5}
+  #msg{min-height:1.2em;color:var(--err);font-weight:600}
+  .actions{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  button{padding:9px 16px;border:0;border-radius:10px;cursor:pointer;font:600 .85rem system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,var(--ac2),var(--ac));transition:transform .12s,filter .12s}
+  button:hover{transform:translateY(-1px);filter:brightness(1.07)}
+  button.g{background:var(--off);color:var(--tx);border:1px solid var(--card-b)}
+  .tw{overflow-x:auto;border:1px solid var(--card-b);border-radius:12px}
+  table{width:100%;border-collapse:collapse;font-family:ui-monospace,Consolas,monospace;font-size:.92rem}
+  th,td{padding:11px 14px;text-align:left;white-space:nowrap}
+  th{font:700 .72rem system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);background:var(--bg)}
+  tbody tr+tr td{border-top:1px solid var(--card-b)}
+  td:first-child{font-family:system-ui,sans-serif;font-weight:600}
+  .bits{display:flex;flex-wrap:wrap;gap:14px 16px}
+  .nib{display:flex;gap:5px;padding:6px;border-radius:12px;background:var(--bg);border:1px solid var(--card-b)}
+  .bit{width:36px;text-align:center;cursor:pointer;user-select:none}
+  .bit b{display:block;font:500 .62rem system-ui,sans-serif;color:var(--mut);margin-bottom:3px}
+  .bit span{display:block;padding:9px 0;border-radius:9px;background:var(--off);color:var(--off-tx);font:700 1rem ui-monospace,Consolas,monospace;transition:background .15s,color .15s,transform .1s,box-shadow .15s}
+  .bit:hover span{transform:translateY(-2px)}
+  .bit:active span{transform:scale(.92)}
+  .bit.on span{color:#fff;background:linear-gradient(135deg,var(--ac2),var(--ac));box-shadow:0 3px 10px color-mix(in srgb,var(--ac) 45%,transparent)}
+  .info{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .chip{padding:5px 11px;border-radius:999px;font:500 .78rem ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--card-b)}
+  .chip i{font-style:normal;font-family:system-ui,sans-serif;color:var(--mut);margin-right:6px;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em}
+  @media (max-width:560px){header.hero{padding:20px}.card{padding:16px}.bit{width:30px}}
+</style>
+</head>
+<body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<div class="wrap">
+  <header class="hero">
+    <h1>Number Base Converter</h1>
+    <p>BIN · OCT · DEC · HEX · BCD with two's complement (INT, DINT) and bit toggles for Byte, Word and DWord.</p>
+  </header>
+  <div class="card">
+    <h2>Conversion</h2>
+    <div class="grid">
+      <div><label for="bin">BIN</label><input type="text" id="bin" spellcheck="false" autocomplete="off"></div>
+      <div><label for="oct">OCT</label><input type="text" id="oct" spellcheck="false" autocomplete="off"></div>
+      <div><label for="dec">DEC (−2147483648 … 4294967295)</label><input type="text" id="dec" spellcheck="false" autocomplete="off"></div>
+      <div><label for="hex">HEX</label><input type="text" id="hex" spellcheck="false" autocomplete="off"></div>
+      <div><label for="bcd">BCD (digits 0–9, one nibble each)</label><input type="text" id="bcd" spellcheck="false" autocomplete="off"></div>
+    </div>
+    <div class="note" id="msg"></div>
+    <div class="actions">
+      <button id="clr" class="g">Clear</button>
+      <button id="inv">Invert (NOT)</button>
+      <button id="neg">Negate (two's complement)</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Two's complement interpretation</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Type</th><th>Bits</th><th>Unsigned</th><th>Signed</th><th>Hex</th></tr></thead>
+      <tbody id="tbl"></tbody>
+    </table></div>
+    <div class="note">Each type uses the lowest N bits. Byte = SINT/USINT, Word = INT/UINT, DWord = DINT/UDINT.</div>
+  </div>
+  <div class="card"><h2>Byte · 8 bit</h2><div id="b8"></div></div>
+  <div class="card"><h2>Word · 16 bit</h2><div id="b16"></div></div>
+  <div class="card"><h2>DWord · 32 bit</h2><div id="b32"></div></div>
+</div>
+<script>
+let v = 0;
+const $ = id => document.getElementById(id);
+const MAXU = 4294967295, MINS = -2147483648;
+function mask(n){ return n === 32 ? 0xFFFFFFFF : (1 << n) - 1; }
+function low(n){ return (v & mask(n)) >>> 0; }
+function signed(n){ const x = low(n); return (n === 32) ? (x | 0) : (x & (1 << (n-1)) ? x - Math.pow(2,n) : x); }
+function pad(s,n){ return s.padStart(n,'0'); }
+function toBCD(){ let s=''; for (const c of String(v)) s += pad(Number(c).toString(2),4)+' '; return s.trim(); }
+function render(src){
+  const u = v >>> 0;
+  if (src !== 'bin') $('bin').value = u.toString(2);
+  if (src !== 'oct') $('oct').value = u.toString(8);
+  if (src !== 'dec') $('dec').value = String(u);
+  if (src !== 'hex') $('hex').value = u.toString(16).toUpperCase();
+  if (src !== 'bcd') $('bcd').value = String(u);
+  document.querySelectorAll('input[type=text]').forEach(i => { if (i.id !== src) i.classList.remove('bad'); });
+  const rows = [['SINT / USINT',8],['INT / UINT',16],['DINT / UDINT',32]];
+  $('tbl').innerHTML = rows.map(([t,n]) => `<tr><td>${t}</td><td>${n}</td><td>${low(n)}</td><td>${signed(n)}</td><td>16#${pad(low(n).toString(16).toUpperCase(), n/4)}</td></tr>`).join('')
+    + `<tr><td>BCD</td><td colspan="4">${toBCD()}</td></tr>`;
+  [[8,'b8'],[16,'b16'],[32,'b32']].forEach(([n,id]) => drawBits(n,id));
+}
+function drawBits(n,id){
+  const el = $(id);
+  let html = '<div class="bits">';
+  for (let g = n/4 - 1; g >= 0; g--){
+    html += '<div class="nib">';
+    for (let b = 3; b >= 0; b--){
+      const idx = g*4 + b, on = (v >>> idx) & 1;
+      html += `<div class="bit ${on?'on':''}" data-i="${idx}"><b>${idx}</b><span>${on}</span></div>`;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  html += `<div class="info">
+    <span class="chip"><i>Bin</i>${pad(low(n).toString(2),n).replace(/(.{4})(?!$)/g,'$1 ')}</span>
+    <span class="chip"><i>Hex</i>16#${pad(low(n).toString(16).toUpperCase(),n/4)}</span>
+    <span class="chip"><i>Signed</i>${signed(n)}</span>
+    <span class="chip"><i>Unsigned</i>${low(n)}</span></div>`;
+  el.innerHTML = html;
+  el.querySelectorAll('.bit').forEach(d => d.onclick = () => { v = (v ^ (1 << +d.dataset.i)) >>> 0; $('msg').textContent=''; render(); });
+}
+function parseIn(id, re, radix, val){
+  const s = val.replace(/[\s_]/g,''), inp = $(id);
+  if (s === ''){ v = 0; inp.classList.remove('bad'); $('msg').textContent=''; render(id); return; }
+  if (!re.test(s)){ inp.classList.add('bad'); $('msg').textContent = 'Invalid character for ' + id.toUpperCase(); return; }
+  const n = parseInt(s, radix);
+  if (n > MAXU){ inp.classList.add('bad'); $('msg').textContent = 'Value exceeds 32 bit'; return; }
+  inp.classList.remove('bad'); $('msg').textContent='';
+  v = n >>> 0; render(id);
+}
+$('bin').oninput = e => parseIn('bin', /^[01]+$/, 2, e.target.value);
+$('oct').oninput = e => parseIn('oct', /^[0-7]+$/, 8, e.target.value);
+$('hex').oninput = e => parseIn('hex', /^[0-9a-fA-F]+$/, 16, e.target.value.replace(/^(16#|0x)/i,''));
+$('bcd').oninput = e => parseIn('bcd', /^[0-9]+$/, 10, e.target.value);
+$('dec').oninput = e => {
+  const s = e.target.value.trim();
+  if (s === '' || s === '-'){ v = 0; render('dec'); return; }
+  if (!/^-?\d+$/.test(s)){ e.target.classList.add('bad'); $('msg').textContent='Invalid DEC'; return; }
+  const n = Number(s);
+  if (n < MINS || n > MAXU){ e.target.classList.add('bad'); $('msg').textContent='DEC out of range (-2147483648 … 4294967295)'; return; }
+  e.target.classList.remove('bad'); $('msg').textContent='';
+  v = n >>> 0; render('dec');
+};
+$('clr').onclick = () => { v = 0; $('msg').textContent=''; render(); };
+$('inv').onclick = () => { v = (~v) >>> 0; render(); };
+$('neg').onclick = () => { v = (-v) >>> 0; render(); };
+render();
+</script>
+</body>
+</html>

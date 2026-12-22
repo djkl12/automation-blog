@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>SCAN-R OEE Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mut:#94a3b8;--g:#22c55e;--y:#eab308;--r:#ef4444;--b:#38bdf8}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:#020617;flex-wrap:wrap;gap:8px}
+h1{font-size:20px;margin:0}.sub{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,button{background:var(--card);color:var(--tx);border:1px solid #334155;padding:6px 10px;border-radius:6px;cursor:pointer}
+.state{padding:6px 14px;border-radius:20px;font-weight:700;font-size:13px}
+.grid{display:grid;gap:14px;padding:14px;grid-template-columns:repeat(12,1fr)}
+.card{background:var(--card);border-radius:10px;padding:14px;position:relative}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
+@media(max-width:900px){.c3,.c4,.c6,.c8{grid-column:span 12}}
+.big{font-size:40px;font-weight:700}.kpi small{color:var(--mut);display:block;font-size:12px}
+.gauge{height:190px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:5px 6px;border-bottom:1px solid #334155;text-align:left}
+.tl{display:flex;height:28px;border-radius:5px;overflow:hidden}.tl div{height:100%}
+.legend span{margin-right:12px;font-size:12px}.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+canvas{max-height:260px}
+</style></head><body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<header><div><h1>OEE Dashboard – Turbine Wheel NDT Inspection (SCAN-R)</h1>
+<div class="sub">Availability × Performance × Quality · <span id="clock"></span> · Source: <span id="src">Simulation</span></div></div>
+<div class="bar">
+<select id="shift"><option>Shift 1 (06-14)</option><option>Shift 2 (14-22)</option><option>Shift 3 (22-06)</option></select>
+<select id="mode"><option value="sim">Simulation</option><option value="http">HTTP/Node-RED</option></select>
+<input id="url" value="http://localhost:1880/oee" style="background:var(--card);color:var(--tx);border:1px solid #334155;border-radius:6px;padding:6px;width:210px">
+<button onclick="exportCSV()">Export CSV</button>
+<span id="state" class="state">RUN</span></div></header>
+
+<div class="grid">
+<div class="card c3 kpi"><h3>OEE</h3><div class="big" id="kOEE">-</div><small id="tOEE">Target 85%</small></div>
+<div class="card c3 kpi"><h3>Availability</h3><div class="big" id="kA">-</div><small id="kAs"></small></div>
+<div class="card c3 kpi"><h3>Performance</h3><div class="big" id="kP">-</div><small id="kPs"></small></div>
+<div class="card c3 kpi"><h3>Quality</h3><div class="big" id="kQ">-</div><small id="kQs"></small></div>
+
+<div class="card c4"><h3>OEE Gauge</h3><div class="gauge"><canvas id="gauge"></canvas></div></div>
+<div class="card c8"><h3>OEE Trend (last 60 min)</h3><canvas id="trend"></canvas></div>
+
+<div class="card c12"><h3>Shift timeline</h3><div class="tl" id="tl"></div>
+<div class="legend" style="margin-top:6px"><span><i class="dot" style="background:var(--g)"></i>Run</span><span><i class="dot" style="background:var(--y)"></i>Idle/Setup</span><span><i class="dot" style="background:var(--r)"></i>Fault</span></div></div>
+
+<div class="card c6"><h3>Six big losses (min)</h3><canvas id="loss"></canvas></div>
+<div class="card c6"><h3>Downtime Pareto</h3><canvas id="pareto"></canvas></div>
+
+<div class="card c6"><h3>Production counts</h3>
+<table><tr><th>Total wheels inspected</th><td id="cT"></td></tr><tr><th>Good (OK)</th><td id="cG"></td></tr><tr><th>Rejected (defect found)</th><td id="cR"></td></tr>
+<tr><th>Ideal cycle time</th><td>90 s</td></tr><tr><th>Actual avg cycle</th><td id="cC"></td></tr><tr><th>Planned time</th><td id="cPl"></td></tr><tr><th>Run time</th><td id="cRt"></td></tr></table></div>
+<div class="card c6"><h3>Recent events</h3><table id="ev"><tr><th>Time</th><th>Event</th><th>Duration</th></tr></table></div>
+</div>
+
+<script>
+const IDEAL=90, TARGET=85, PLAN=480;
+const col=v=>v>=TARGET?'#22c55e':v>=60?'#eab308':'#ef4444';
+const reasons=['Changeover','Probe/couplant fault','Robot fault','Waiting for part','Safety stop','Software/ECT error'];
+const stateCol={RUN:'#22c55e',IDLE:'#eab308',FAULT:'#ef4444'};
+let S={min:0,run:0,down:0,total:0,good:0,loss:{},seg:[],trend:[],events:[],state:'RUN',left:0};
+reasons.forEach(r=>S.loss[r]=0);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+function tickSim(){
+ S.min++;
+ if(S.left<=0){const r=Math.random();
+  if(r<.04){S.state='FAULT';S.left=Math.ceil(rnd(2,8));S.r=reasons[1+Math.floor(Math.random()*5)]}
+  else if(r<.07){S.state='IDLE';S.left=Math.ceil(rnd(1,4));S.r=Math.random()<.5?reasons[0]:reasons[3]}
+  else S.state='RUN'}
+ else S.left--;
+ if(S.state==='RUN'){S.run++;const n=Math.random()<.62?1:0;S.total+=n;if(n){if(Math.random()<.04)0;else S.good++}}
+ else{S.down++;S.loss[S.r]++;if(S.left===0||true){}}
+ if(S.state!=='RUN'&&S.left===Math.max(0,S.left)&&(!S.last||S.last!==S.state)){S.events.unshift([new Date().toLocaleTimeString(),S.state+': '+S.r,'running']);S.events=S.events.slice(0,8)}
+ S.last=S.state;
+ S.seg.push(S.state);
+}
+function calc(d){
+ const A=d.planned?d.run/d.planned:0;
+ const P=d.run?Math.min(1,d.total*IDEAL/60/d.run):0;
+ const Q=d.total?d.good/d.total:0;
+ return{A,P,Q,O:A*P*Q}}
+const pct=v=>(v*100).toFixed(1)+'%';
+
+const gauge=new Chart(document.getElementById('gauge'),{type:'doughnut',data:{datasets:[{data:[0,100],backgroundColor:['#22c55e','#334155'],borderWidth:0}]},
+ options:{rotation:-90,circumference:180,cutout:'75%',plugins:{legend:{display:false},tooltip:{enabled:false}},maintainAspectRatio:false}});
+const trend=new Chart(document.getElementById('trend'),{type:'line',data:{labels:[],datasets:[
+ {label:'OEE',data:[],borderColor:'#38bdf8',tension:.3},{label:'Availability',data:[],borderColor:'#22c55e',tension:.3,borderDash:[4,3]},
+ {label:'Performance',data:[],borderColor:'#eab308',tension:.3,borderDash:[4,3]},{label:'Quality',data:[],borderColor:'#c084fc',tension:.3,borderDash:[4,3]},
+ {label:'Target',data:[],borderColor:'#ef4444',pointRadius:0}]},
+ options:{scales:{y:{min:0,max:100,ticks:{color:'#94a3b8'}},x:{ticks:{color:'#94a3b8',maxTicksLimit:10}}},plugins:{legend:{labels:{color:'#e2e8f0'}}},animation:false}});
+const loss=new Chart(document.getElementById('loss'),{type:'bar',data:{labels:['Breakdowns','Setup/Adjust','Small stops','Reduced speed','Startup rejects','Production rejects'],datasets:[{data:[],backgroundColor:['#ef4444','#eab308','#f97316','#38bdf8','#c084fc','#f472b6']}]},
+ options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#94a3b8'}},y:{ticks:{color:'#e2e8f0'}}}}});
+const pareto=new Chart(document.getElementById('pareto'),{data:{labels:[],datasets:[
+ {type:'bar',label:'Min',data:[],backgroundColor:'#38bdf8',yAxisID:'y'},{type:'line',label:'Cumulative %',data:[],borderColor:'#ef4444',yAxisID:'y1'}]},
+ options:{scales:{y:{ticks:{color:'#94a3b8'}},y1:{position:'right',min:0,max:100,grid:{drawOnChartArea:false},ticks:{color:'#94a3b8'}},x:{ticks:{color:'#e2e8f0'}}},plugins:{legend:{labels:{color:'#e2e8f0'}}}}});
+
+function render(d){
+ const k=calc(d);
+ const set=(id,v)=>{const e=document.getElementById(id);e.textContent=pct(v);e.style.color=col(v*100)};
+ set('kOEE',k.O);set('kA',k.A);set('kP',k.P);set('kQ',k.Q);
+ kAs.textContent=`Run ${d.run} / Planned ${d.planned} min`;kPs.textContent=`Ideal ${IDEAL}s/part`;kQs.textContent=`${d.good} good / ${d.total} total`;
+ tOEE.textContent=`Target ${TARGET}% · `+(k.O*100>=TARGET?'On target':'Below target');
+ gauge.data.datasets[0].data=[k.O*100,100-k.O*100];gauge.data.datasets[0].backgroundColor=[col(k.O*100),'#334155'];gauge.update();
+ const t=trend.data;t.labels.push(new Date().toLocaleTimeString().slice(0,5));
+ [k.O,k.A,k.P,k.Q].forEach((v,i)=>t.datasets[i].data.push(+(v*100).toFixed(1)));t.datasets[4].data.push(TARGET);
+ if(t.labels.length>60){t.labels.shift();t.datasets.forEach(s=>s.data.shift())}trend.update();
+ const L=d.loss,rej=d.total-d.good;
+ loss.data.datasets[0].data=[(L[reasons[1]]||0)+(L[reasons[2]]||0)+(L[reasons[5]]||0),L[reasons[0]]||0,(L[reasons[3]]||0)+(L[reasons[4]]||0),+(d.run-d.total*IDEAL/60).toFixed(1),0,+(rej*IDEAL/60).toFixed(1)];loss.update();
+ const e=Object.entries(L).sort((a,b)=>b[1]-a[1]),tot=e.reduce((s,x)=>s+x[1],0)||1;let c=0;
+ pareto.data.labels=e.map(x=>x[0]);pareto.data.datasets[0].data=e.map(x=>x[1]);pareto.data.datasets[1].data=e.map(x=>(c+=x[1],+(c/tot*100).toFixed(1)));pareto.update();
+ cT.textContent=d.total;cG.textContent=d.good;cR.textContent=d.total-d.good;cPl.textContent=d.planned+' min';cRt.textContent=d.run+' min';
+ cC.textContent=d.total?(d.run*60/d.total).toFixed(0)+' s':'-';
+ const st=document.getElementById('state');st.textContent=d.state;st.style.background=stateCol[d.state]||'#64748b';st.style.color='#000';
+ tl.innerHTML=d.seg.map(s=>`<div style="flex:1;background:${stateCol[s]}" title="${s}"></div>`).join('');
+ ev.innerHTML='<tr><th>Time</th><th>Event</th><th>Duration</th></tr>'+d.events.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('');
+}
+async function loop(){
+ if(mode.value==='sim'){src.textContent='Simulation';tickSim();render({planned:S.min,run:S.run,total:S.total,good:S.good,loss:S.loss,seg:S.seg.slice(-120),events:S.events,state:S.state})}
+ else{try{const r=await fetch(url.value);const d=await r.json();src.textContent=url.value;render(d)}catch(e){src.textContent='Connection error'}}
+}
+function exportCSV(){const k=calc({planned:S.min,run:S.run,total:S.total,good:S.good});
+ const csv='OEE,Availability,Performance,Quality,Total,Good\n'+[k.O,k.A,k.P,k.Q,S.total,S.good].join(',');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv]));a.download='oee.csv';a.click()}
+setInterval(()=>clock.textContent=new Date().toLocaleString(),1000);
+for(let i=0;i<30;i++)tickSim();
+setInterval(loop,1000);loop();
+</script></body></html>

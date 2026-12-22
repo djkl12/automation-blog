@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GRAFCET Sequence Builder</title>
+<style>
+:root{--ink:#172c43;--bd:#d8e2ed;--blue:#2f61a1}
+*{box-sizing:border-box}
+body{margin:0;font:14px system-ui,Arial,sans-serif;background:#edf2f7;color:var(--ink)}
+header{background:#152a42;color:#fff;padding:14px 20px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;font-size:12px;color:#cddbea}
+.wrap{display:grid;grid-template-columns:minmax(400px,44%) 1fr;gap:14px;padding:14px}
+@media(max-width:950px){.wrap{grid-template-columns:1fr}}
+.panel{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 10px}
+button,input,textarea,select{font:inherit;color:var(--ink);border:1px solid #c7d5e5;border-radius:6px;padding:6px;background:#fff}
+button{cursor:pointer}button:hover{background:#eaf2ff}button.p{background:var(--blue);color:#fff;border:0}button.d{color:#a42525}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.card{border:1px solid var(--bd);border-radius:8px;padding:10px;margin-bottom:10px;background:#f8fbfe}
+.card.alt{border-left:5px solid #b48628}.card.par{border-left:5px solid #2e8b57}
+.hd{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.no{background:var(--blue);color:#fff;border-radius:5px;padding:3px 9px;font-weight:700;min-width:28px;text-align:center}
+.tag{font-weight:700;flex:1}
+.card label{display:block;font-size:12px;color:#61758b;margin:6px 0 2px}
+.card input,.card textarea{width:100%}
+.two{display:grid;grid-template-columns:1fr 90px;gap:8px}
+.branch{border:1px dashed #9db4cc;border-radius:8px;padding:8px;margin:8px 0;background:#fff}
+textarea{resize:vertical;font-family:Consolas,monospace;font-size:13px}
+.svgbox{overflow:auto;background:#fff;border:1px solid var(--bd);border-radius:8px;max-height:80vh}
+pre{background:#0f1b2a;color:#d6e6f5;padding:12px;border-radius:8px;overflow:auto;font-size:12px;max-height:480px;margin:0}
+.hint{font-size:12px;color:#61758b;line-height:1.6}
+</style></head><body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<header><h1>GRAFCET / Sequential Step Chain Builder</h1><p>Steps &middot; alternative branches &middot; parallel branches &middot; SCL code &middot; JSON save &middot; PDF print</p></header>
+<div class="wrap">
+<div>
+ <div class="panel">
+  <h2>Sequence</h2>
+  <div class="bar">
+   <button class="p" id="addStep">+ Step</button>
+   <button id="addAlt" style="border-color:#b48628">+ Alternative branch</button>
+   <button id="addPar" style="border-color:#2e8b57">+ Parallel branch</button>
+  </div>
+  <div class="bar"><button id="demo">Load example</button><button id="clear" class="d">Clear all</button></div>
+  <div id="list"></div>
+  <p class="hint">The first element must be a step (initial step 0). Action format: <b>qualifier: text</b> (N, S, R). "Go to" empty = continue; the last element returns to step 0.<br>
+  <b>Alternative</b>: only one branch is taken; each branch has its own entry condition. <b>Parallel</b>: all branches start together; the exit condition fires when all branches have reached their last step.</p>
+ </div>
+</div>
+<div>
+ <div class="panel">
+  <h2>GRAFCET chart</h2>
+  <div class="bar">
+   <label>Title <input id="title" value="Sequence"></label>
+   <button id="svg">SVG</button><button id="png">PNG</button><button id="saveJson">Save JSON</button>
+   <label style="padding:6px 10px;border:1px solid #c7d5e5;border-radius:6px;cursor:pointer">Load JSON<input type="file" id="loadJson" accept=".json" style="display:none"></label>
+   <button class="p" id="pdf">Print / Save as PDF</button>
+  </div>
+  <div class="svgbox" id="chart"></div>
+ </div>
+ <div class="panel">
+  <h2>Generated SCL code</h2>
+  <div class="bar"><button id="copy">Copy</button><button id="saveScl">Save .scl</button></div>
+  <pre id="scl"></pre>
+  <p class="hint">Standard GRAFCET pattern: one Bool per step, all transitions evaluated first, then switched. Skeleton only: add interlocks, timeouts and safety logic and test before use.</p>
+ </div>
+</div></div>
+<script>
+
+//CORE_START
+const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function number(steps){let n=0;steps.forEach(e=>{if(e.t==="step")e._n=n++;else e.branches.forEach(b=>b.steps.forEach(s=>s._n=n++))});return n}
+function acts(s){return (s.act||"").split("\n").map(x=>x.trim()).filter(Boolean)}
+function hasGo(e){return e.go!==""&&e.go!=null&&!isNaN(+e.go)}
+function target(e){return hasGo(e)?Math.max(0,Math.floor(+e.go)):0}
+function transitions(steps){
+ const TR=[];let tail=[];
+ const add=(from,to,cond)=>{if(from.length&&to.length)TR.push({from,to,cond:(cond||"").trim()||"TRUE"})};
+ steps.forEach((e,i)=>{
+  const last=i===steps.length-1;
+  if(e.t==="step"){
+   tail.forEach(t=>add(t.srcs,[e._n],t.cond));
+   tail=[{srcs:[e._n],cond:e.cond}];
+  }else if(e.t==="alt"){
+   const nt=[];
+   e.branches.forEach(b=>{
+    if(!b.steps.length){tail.forEach(t=>nt.push({srcs:t.srcs,cond:b.entry}));return}
+    tail.forEach(t=>add(t.srcs,[b.steps[0]._n],b.entry));
+    b.steps.forEach((s,k)=>{if(k<b.steps.length-1)add([s._n],[b.steps[k+1]._n],s.cond)});
+    const ls=b.steps[b.steps.length-1];nt.push({srcs:[ls._n],cond:ls.cond});
+   });
+   tail=nt;
+  }else{
+   const bs=e.branches.filter(b=>b.steps.length);
+   if(!bs.length)return;
+   tail.forEach(t=>add(t.srcs,bs.map(b=>b.steps[0]._n),t.cond));
+   bs.forEach(b=>b.steps.forEach((s,k)=>{if(k<b.steps.length-1)add([s._n],[b.steps[k+1]._n],s.cond)}));
+   tail=[{srcs:bs.map(b=>b.steps[b.steps.length-1]._n),cond:e.exitCond}];
+  }
+  if(hasGo(e)||last){tail.forEach(t=>add(t.srcs,[target(e)],t.cond));tail=[]}
+ });
+ return TR;
+}
+function allSteps(steps){const r=[];steps.forEach(e=>{if(e.t==="step")r.push(e);else e.branches.forEach(b=>b.steps.forEach(s=>r.push(s)))});return r}
+function sym(s){let v=s.trim().replace(/[^A-Za-z0-9_]/g,"_");if(/^[0-9]/.test(v))v="_"+v;return v||"x"}
+function parseAct(a){const m=a.match(/^\s*([A-Za-z]{1,2})\s*:\s*(.+)$/);return m?{q:m[1].toUpperCase(),t:m[2].trim()}:{q:"N",t:a.trim()}}
+function genSCL(steps,title){
+ const N=number(steps);if(!N)return"";
+ const TR=transitions(steps),L=[],all=allSteps(steps);
+ L.push("// GRAFCET step chain: "+title);
+ L.push("// Static : S : Array[0.."+(N-1)+"] of Bool;   Init : Bool;");
+ L.push("// Temp   : T : Array[0.."+Math.max(TR.length-1,0)+"] of Bool;   i : Int;");
+ L.push("// Steps  :");
+ all.forEach(s=>L.push("//   S["+s._n+"] = "+(s.name||"")));
+ L.push("","// 1) Initial situation (set Init for one scan)","IF #Init THEN","  FOR #i := 0 TO "+(N-1)+" DO","    #S[#i] := FALSE;","  END_FOR;","  #S[0] := TRUE;","END_IF;","");
+ L.push("// 2) Evaluate all transitions from the current state");
+ TR.forEach((t,k)=>L.push("#T["+k+"] := "+t.from.map(f=>"#S["+f+"]").join(" AND ")+" AND ("+t.cond+"); // "+t.from.join("+")+" -> "+t.to.join("+")));
+ L.push("","// 3) Deactivate the previous steps");
+ TR.forEach((t,k)=>{L.push("IF #T["+k+"] THEN "+t.from.map(f=>"#S["+f+"] := FALSE;").join(" ")+" END_IF;")});
+ L.push("","// 4) Activate the next steps");
+ TR.forEach((t,k)=>{L.push("IF #T["+k+"] THEN "+t.to.map(f=>"#S["+f+"] := TRUE;").join(" ")+" END_IF;")});
+ L.push("","// 5) Actions");
+ const nmap={},other=[];
+ all.forEach(s=>acts(s).forEach(a=>{const p=parseAct(a),v="#"+sym(p.t);
+  if(p.q==="N")(nmap[v]=nmap[v]||[]).push(s._n);
+  else if(p.q==="S")other.push("IF #S["+s._n+"] THEN "+v+" := TRUE; END_IF; // S: "+p.t);
+  else if(p.q==="R")other.push("IF #S["+s._n+"] THEN "+v+" := FALSE; END_IF; // R: "+p.t);
+  else other.push("// TODO qualifier "+p.q+": "+p.t+" in step "+s._n)}));
+ Object.keys(nmap).forEach(v=>L.push(v+" := "+nmap[v].map(n=>"#S["+n+"]").join(" OR ")+"; // N"));
+ other.forEach(x=>L.push(x));
+ L.push("","// Add interlocks, timeouts, error handling and safety functions separately.");
+ return L.join("\n");
+}
+function layout(steps,title){
+ const CW=400,LM=190,SW=110,SH=44,AW=250;
+ number(steps);
+ const maxN=Math.max(1,...steps.map(e=>e.t==="step"?1:e.branches.length));
+ const cx=LM+(maxN-1)*CW/2+70;
+ const W=cx+(maxN-1)*CW/2+SW/2+30+AW+30;
+ let o="",pos={},jumps=[],y=50;
+ const line=(x1,y1,x2,y2)=>{o+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#172c43" stroke-width="1.5"/>'};
+ const bar=(x,yy,c)=>{o+='<line x1="'+(x-12)+'" y1="'+yy+'" x2="'+(x+12)+'" y2="'+yy+'" stroke="#172c43" stroke-width="3"/><text x="'+(x+18)+'" y="'+(yy+4)+'" font-size="12" fill="#285e9c">'+esc(c||"")+'</text>'};
+ function stepBox(s,x,sy){
+  const A=acts(s),h=Math.max(SH,A.length*24);
+  pos[s._n]={x:x,y:sy};
+  o+='<rect x="'+(x-SW/2)+'" y="'+sy+'" width="'+SW+'" height="'+SH+'" fill="#fff" stroke="#172c43" stroke-width="2"/>';
+  if(s._n===0)o+='<rect x="'+(x-SW/2+5)+'" y="'+(sy+5)+'" width="'+(SW-10)+'" height="'+(SH-10)+'" fill="none" stroke="#172c43" stroke-width="1.5"/>';
+  o+='<text x="'+x+'" y="'+(sy+(s.name?20:27))+'" text-anchor="middle" font-size="15" font-weight="700">'+s._n+'</text>';
+  if(s.name)o+='<text x="'+x+'" y="'+(sy+36)+'" text-anchor="middle" font-size="10" fill="#52657d">'+esc(String(s.name).slice(0,18))+'</text>';
+  if(A.length){
+   line(x+SW/2,sy+22,x+SW/2+25,sy+22);
+   A.forEach((a,k)=>{const ay=sy+k*24;o+='<rect x="'+(x+SW/2+25)+'" y="'+ay+'" width="'+AW+'" height="24" fill="#fff" stroke="#172c43" stroke-width="1.5"/><text x="'+(x+SW/2+32)+'" y="'+(ay+16)+'" font-size="12" font-family="Consolas,monospace">'+esc(a)+'</text>'});
+  }
+  return sy+h;
+ }
+ const dbl=(xl,xr,yy)=>{line(xl,yy,xr,yy);line(xl,yy+4,xr,yy+4)};
+ let tailY=null;
+ steps.forEach((e,i)=>{
+  const last=i===steps.length-1,goes=hasGo(e)||last,next=steps[i+1];
+  if(tailY!=null)line(cx,tailY,cx,y);
+  if(e.t==="step"){
+   const bot=stepBox(e,cx,y);
+   if(!goes&&next&&next.t==="alt"){tailY=bot;y=bot+22;}
+   else{
+    const ty=bot+22;line(cx,bot,cx,ty);bar(cx,ty,e.cond);
+    if(goes){jumps.push({x:cx,y:ty,to:target(e)});tailY=null;y=ty+34}else{tailY=ty;y=ty+22}
+   }
+  }else if(e.t==="alt"){
+   const n=e.branches.length,xs=e.branches.map((_,k)=>cx-(n-1)*CW/2+k*CW),y0=y,ends=[];
+   if(n>1)line(xs[0],y0,xs[n-1],y0);
+   e.branches.forEach((b,k)=>{
+    const bx=xs[k],ty=y0+24;line(bx,y0,bx,ty);bar(bx,ty,b.entry);let cur=ty;
+    b.steps.forEach(s=>{const sy=cur+22;line(bx,cur,bx,sy);const bot=stepBox(s,bx,sy),t2=bot+22;line(bx,bot,bx,t2);bar(bx,t2,s.cond);cur=t2});
+    ends.push(cur);
+   });
+   const yM=Math.max(...ends)+22;
+   e.branches.forEach((b,k)=>line(xs[k],ends[k],xs[k],yM));
+   if(n>1)line(xs[0],yM,xs[n-1],yM);
+   if(goes){jumps.push({x:cx,y:yM,to:target(e)});tailY=null;y=yM+34}else{tailY=yM;y=yM+22}
+  }else{
+   const bs=e.branches.filter(b=>b.steps.length),n=bs.length;
+   if(!n){tailY=null;return}
+   const xs=bs.map((_,k)=>cx-(n-1)*CW/2+k*CW),xl=n>1?xs[0]:cx-40,xr=n>1?xs[n-1]:cx+40,y0=y,ends=[];
+   dbl(xl,xr,y0);
+   bs.forEach((b,k)=>{
+    const bx=xs[k];let cur=y0+4;
+    b.steps.forEach((s,m)=>{const sy=cur+22;line(bx,cur,bx,sy);const bot=stepBox(s,bx,sy);
+     if(m<b.steps.length-1){const t2=bot+22;line(bx,bot,bx,t2);bar(bx,t2,s.cond);cur=t2}else cur=bot});
+    ends.push(cur);
+   });
+   const yM=Math.max(...ends)+22;
+   bs.forEach((b,k)=>line(xs[k],ends[k],xs[k],yM));
+   dbl(xl,xr,yM);
+   const ty=yM+4+22;line(cx,yM+4,cx,ty);bar(cx,ty,e.exitCond);
+   if(goes){jumps.push({x:cx,y:ty,to:target(e)});tailY=null;y=ty+34}else{tailY=ty;y=ty+22}
+  }
+ });
+ jumps.forEach((j,m)=>{
+  const t=pos[j.to]||pos[0];if(!t)return;const lx=30+m*16,ey=t.y-14;
+  o+='<path d="M'+j.x+' '+j.y+' V'+(j.y+16)+' H'+lx+' V'+ey+' H'+t.x+' V'+(t.y-1)+'" fill="none" stroke="#172c43" stroke-width="1.5"/>';
+  o+='<path d="M'+(t.x-5)+' '+(t.y-8)+' L'+t.x+' '+(t.y-1)+' L'+(t.x+5)+' '+(t.y-8)+'" fill="none" stroke="#172c43" stroke-width="1.5"/>';
+  o+='<text x="'+(lx+5)+'" y="'+(j.y+12)+'" font-size="11" fill="#7d8da0">to '+j.to+'</text>';
+ });
+ const H=Math.max(y+20,120);
+ o='<text x="20" y="22" font-size="15" font-weight="700" fill="#172c43">'+esc(title)+'</text>'+o;
+ if(!steps.length)o+='<text x="20" y="60" fill="#61758b">No steps yet.</text>';
+ return {svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" font-family="Arial,sans-serif"><rect width="100%" height="100%" fill="#fff"/>'+o+'</svg>',W:W,H:H};
+}
+//CORE_END
+
+const $=id=>document.getElementById(id),KEY="grafcet-v2";
+let state;
+function normalize(d){
+ let st=Array.isArray(d)?d:(d&&d.steps)||[];const title=(d&&d.title)||"Sequence";
+ const fs=s=>({name:s.name||"",act:s.act||"",cond:s.cond||""});
+ st=st.map(e=>{
+  if(e.t==="alt")return{t:"alt",go:e.go||"",branches:(e.branches||[]).map(b=>({entry:b.entry||"",steps:(b.steps||[]).map(fs)}))};
+  if(e.t==="par")return{t:"par",go:e.go||"",exitCond:e.exitCond||"",branches:(e.branches||[]).map(b=>({steps:(b.steps||[]).map(fs)}))};
+  return{t:"step",name:e.name||"",act:e.act||"",cond:e.cond||"",go:e.go==null?"":String(e.go)};
+ });
+ return{title:title,steps:st};
+}
+try{state=normalize(JSON.parse(localStorage.getItem(KEY)||"null"))}catch(x){state=normalize(null)}
+if(!state.steps.length)state=normalize({title:"Sequence",steps:[{t:"step",name:"Idle",act:"",cond:"Start AND Ready",go:""},{t:"step",name:"Clamp",act:"N: Clamp ON",cond:"Clamped",go:""}]});
+const json=()=>JSON.stringify({version:2,title:state.title,steps:state.steps},(k,v)=>k[0]==="_"?undefined:v,2);
+function persist(){localStorage.setItem(KEY,json())}
+let svgText="",W=0,H=0,badges=[];
+function redraw(){
+ const r=layout(state.steps,state.title);svgText=r.svg;W=r.W;H=r.H;$("chart").innerHTML=svgText;
+ badges.forEach(b=>b.el.textContent=b.s._n);
+ $("scl").textContent=genSCL(state.steps,state.title);
+}
+function mk(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});kids.forEach(k=>e.append(k));return e}
+function bind(el,obj,key){el.value=obj[key]==null?"":obj[key];el.oninput=()=>{obj[key]=el.value;persist();redraw()};return el}
+function lab(t,el){const d=mk("div");d.append(mk("label",{textContent:t}),el);return d}
+function btn(t,fn,cls){return mk("button",{textContent:t,onclick:fn,className:cls||""})}
+function structural(){persist();renderList();redraw()}
+function move(arr,i,d){const j=i+d;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];structural()}
+function stepCard(s,arr,i,opt){
+ const badge=mk("span",{className:"no",textContent:"?"});badges.push({el:badge,s:s});
+ const c=mk("div",{className:"card"});
+ c.append(mk("div",{className:"hd"},badge,bind(mk("input",{placeholder:"Step name"}),s,"name"),
+  btn("\u2191",()=>move(arr,i,-1)),btn("\u2193",()=>move(arr,i,1)),btn("\u00d7",()=>{arr.splice(i,1);structural()},"d")));
+ c.append(lab("Actions (one per line)",bind(mk("textarea",{rows:2}),s,"act")));
+ const f=lab(opt.condLabel,bind(mk("input"),s,"cond"));
+ if(opt.go){const g=bind(mk("input",{type:"number",min:0,placeholder:"auto"}),s,"go");c.append(mk("div",{className:"two"},f,lab("Go to step",g)))}
+ else c.append(f);
+ return c;
+}
+function elemCard(e,i){
+ if(e.t==="step")return stepCard(e,state.steps,i,{go:true,condLabel:"Transition condition (after step)"});
+ const isAlt=e.t==="alt",c=mk("div",{className:"card "+e.t});
+ c.append(mk("div",{className:"hd"},mk("span",{className:"tag",textContent:isAlt?"Alternative branches (OR)":"Parallel branches (AND)"}),
+  btn("\u2191",()=>move(state.steps,i,-1)),btn("\u2193",()=>move(state.steps,i,1)),btn("\u00d7",()=>{state.steps.splice(i,1);structural()},"d")));
+ e.branches.forEach((b,bi)=>{
+  const bx=mk("div",{className:"branch"});
+  bx.append(mk("div",{className:"hd"},mk("b",{textContent:"Branch "+(bi+1),style:"flex:1"}),
+   btn("\u2190",()=>move(e.branches,bi,-1)),btn("\u2192",()=>move(e.branches,bi,1)),btn("Remove branch",()=>{e.branches.splice(bi,1);structural()},"d")));
+  if(isAlt)bx.append(lab("Entry condition of this branch",bind(mk("input"),b,"entry")));
+  b.steps.forEach((s,si)=>bx.append(stepCard(s,b.steps,si,{go:false,condLabel:isAlt?"Transition after this step":"Transition to next step in branch (ignored for last)"})));
+  bx.append(btn("+ Step in branch",()=>{b.steps.push({name:"",act:"",cond:""});structural()}));
+  c.append(bx);
+ });
+ c.append(btn("+ Branch",()=>{e.branches.push(isAlt?{entry:"",steps:[{name:"",act:"",cond:""}]}:{steps:[{name:"",act:"",cond:""}]});structural()}));
+ if(!isAlt)c.append(lab("Exit condition (after all branches finished)",bind(mk("input"),e,"exitCond")));
+ c.append(lab("Go to step after this element (empty = continue)",bind(mk("input",{type:"number",min:0,placeholder:"auto"}),e,"go")));
+ return c;
+}
+function renderList(){
+ badges=[];const L=$("list");L.replaceChildren();
+ state.steps.forEach((e,i)=>L.append(elemCard(e,i)));
+ $("title").value=state.title;
+}
+function dl(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+const S0=()=>({name:"",act:"",cond:""});
+$("addStep").onclick=()=>{state.steps.push({t:"step",name:"Step",act:"",cond:"",go:""});structural()};
+$("addAlt").onclick=()=>{state.steps.push({t:"alt",go:"",branches:[{entry:"",steps:[S0()]},{entry:"",steps:[S0()]}]});structural()};
+$("addPar").onclick=()=>{state.steps.push({t:"par",go:"",exitCond:"",branches:[{steps:[S0()]},{steps:[S0()]}]});structural()};
+$("clear").onclick=()=>{if(confirm("Delete all steps?")){state.steps=[];structural()}};
+$("demo").onclick=()=>{state=normalize({title:"Clamp, Process, Release",steps:[
+ {t:"step",name:"Idle",act:"",cond:"Start AND Ready"},
+ {t:"step",name:"Clamp",act:"N: Clamp ON",cond:"Clamped"},
+ {t:"alt",branches:[
+  {entry:"Mode_Auto",steps:[{name:"Auto move",act:"N: Gantry FWD",cond:"PosReached"}]},
+  {entry:"NOT Mode_Auto",steps:[{name:"Manual wait",act:"S: Manual lamp",cond:"ManualDone"}]}]},
+ {t:"par",exitCond:"Evaluated AND MarkDone",branches:[
+  {steps:[{name:"Inspect",act:"N: Trigger camera",cond:"ImageTaken"},{name:"Evaluate",act:"N: Evaluate image",cond:""}]},
+  {steps:[{name:"Mark",act:"N: Marker ON",cond:""}]}]},
+ {t:"step",name:"Release",act:"R: Manual lamp\nN: Release clamp",cond:"Unclamped"}]});structural()};
+$("title").oninput=()=>{state.title=$("title").value;persist();redraw()};
+$("svg").onclick=()=>dl("grafcet.svg",new Blob([svgText],{type:"image/svg+xml"}));
+$("png").onclick=()=>{const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=W*2;c.height=H*2;const g=c.getContext("2d");g.scale(2,2);g.drawImage(img,0,0);c.toBlob(b=>dl("grafcet.png",b))};img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svgText)};
+$("saveJson").onclick=()=>dl((state.title||"grafcet").replace(/[^\w\-]+/g,"_")+".json",new Blob([json()],{type:"application/json"}));
+$("loadJson").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{state=normalize(JSON.parse(t));structural()}catch(x){alert("Invalid JSON file")}});e.target.value=""};
+$("copy").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($("scl").textContent)};
+$("saveScl").onclick=()=>dl("grafcet.scl",new Blob([$("scl").textContent],{type:"text/plain"}));
+function tableRows(){
+ let rows="";number(state.steps);
+ const row=(s,where)=>{rows+="<tr><td>"+s._n+"</td><td>"+esc(s.name)+"</td><td>"+esc(where)+"</td><td>"+acts(s).map(esc).join("<br>")+"</td><td>"+esc(s.cond)+"</td></tr>"};
+ state.steps.forEach((e,i)=>{
+  if(e.t==="step")row(e,"Main");
+  else e.branches.forEach((b,bi)=>{const w=(e.t==="alt"?"Alternative ":"Parallel ")+(i+1)+"."+(bi+1)+(e.t==="alt"&&b.entry?" [if "+b.entry+"]":"");b.steps.forEach(s=>row(s,w))});
+ });
+ return rows;
+}
+$("pdf").onclick=()=>{
+ redraw();
+ const d=new Date().toLocaleString();
+ const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(state.title)+'</title><style>@page{size:A4;margin:12mm}body{font:12px Arial,sans-serif;color:#172c43}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:16px 0 6px}svg{width:100%;height:auto;max-height:230mm}table{border-collapse:collapse;width:100%}th,td{border:1px solid #c7d5e5;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f0f5fa}pre{font:10px/1.35 Consolas,monospace;white-space:pre-wrap;background:#f4f7fb;padding:8px;border:1px solid #d8e2ed}.pb{page-break-before:always}.m{color:#61758b}</style></head><body><h1>'+esc(state.title)+'</h1><div class="m">GRAFCET report &middot; '+esc(d)+'</div><h2>Chart</h2>'+svgText+'<h2 class="pb">Steps and transitions</h2><table><tr><th>No.</th><th>Name</th><th>Location</th><th>Actions</th><th>Transition after</th></tr>'+tableRows()+'</table><h2>SCL code</h2><pre>'+esc(genSCL(state.steps,state.title))+'</pre></body></html>';
+ const f=document.createElement("iframe");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(f);
+ const w=f.contentWindow;w.document.open();w.document.write(html);w.document.close();
+ setTimeout(()=>{w.focus();w.print();setTimeout(()=>f.remove(),60000)},300);
+};
+renderList();redraw();
+</script></body></html>

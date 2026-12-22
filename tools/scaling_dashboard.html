@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analog Scaling Dashboard (NORM_X / SCALE_X)</title>
+<style>
+:root{--bg:#0b1020;--panel:rgba(255,255,255,.06);--border:rgba(255,255,255,.12);--text:#e2e8f0;--muted:#94a3b8;--accent:#22d3ee;--accent2:#818cf8;--ok:#34d399;--warn:#fbbf24;--err:#f87171}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Inter,"Segoe UI",system-ui,Arial,sans-serif;color:var(--text);padding:28px 16px;
+background:radial-gradient(900px 500px at 10% -10%,#312e81 0,transparent 60%),radial-gradient(800px 500px at 100% 0,#0e7490 0,transparent 55%),var(--bg)}
+.wrap{max-width:1000px;margin:auto}
+h1{margin:0;font-size:1.9rem;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:6px 0 20px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:20px;backdrop-filter:blur(12px);box-shadow:0 10px 30px #0006;margin-bottom:18px}
+.card h2{margin:0 0 14px;font-size:1.05rem;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.two{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+@media(max-width:800px){.two{grid-template-columns:1fr}}
+label{display:block;font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,.3);color:var(--text);font-size:.95rem;font-family:inherit}
+select option{color:#000}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+input.bad{outline:2px solid var(--err)}
+.msg{display:none;margin-top:4px;font-size:.78rem;color:var(--err)}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--panel);color:var(--muted);cursor:pointer;font-weight:600}
+.tab.active{color:#fff;background:linear-gradient(135deg,#0891b2,#6366f1);border-color:transparent}
+.btn{padding:9px 14px;border-radius:10px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;font-size:.9rem}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:linear-gradient(135deg,#0891b2,#6366f1);border-color:transparent;color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.gaugebox{text-align:center}
+svg.gauge{width:100%;max-width:380px;touch-action:none;cursor:pointer;user-select:none}
+.needle{transition:transform .25s cubic-bezier(.3,1.4,.5,1);transform-origin:150px 150px}
+.lcd{font-family:Consolas,"Courier New",monospace;font-size:2rem;color:#4ade80;background:#021208;border:1px solid #14532d;border-radius:10px;padding:8px 14px;text-shadow:0 0 8px #4ade80aa;display:inline-block;min-width:200px}
+.lcd small{font-size:.9rem;color:#86efac}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.stat{padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--border);text-align:left}
+.stat small{color:var(--muted);display:block;font-size:.72rem}
+.stat b{font-size:1.15rem;color:var(--accent)}
+.status{margin-top:12px;padding:10px 12px;border-radius:12px;font-weight:600;border:1px solid;font-size:.9rem}
+.status.ok{color:var(--ok);border-color:var(--ok);background:#34d39914}
+.status.warn{color:var(--warn);border-color:var(--warn);background:#fbbf2414}
+.status.err{color:var(--err);border-color:var(--err);background:#f8717114}
+input[type=range]{padding:0;accent-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left}
+th{color:var(--accent)}
+.formula{font-family:Consolas,monospace;background:rgba(0,0,0,.35);border-left:3px solid var(--accent);padding:9px 12px;border-radius:8px;margin:8px 0;overflow-x:auto}
+details summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:1.05rem}
+details p,details li{color:#cbd5e1;line-height:1.6}
+.note{color:var(--muted);font-size:.8rem;margin-top:8px}
+#report{display:none}
+@media print{
+ body{background:#fff;color:#000;padding:0}
+ .wrap{display:none}
+ #report{display:block;font-family:Arial,sans-serif;color:#000}
+ #report h1{color:#0b5c7a;background:none;-webkit-text-fill-color:#0b5c7a}
+ #report table{border-collapse:collapse;width:100%;margin:8px 0}
+ #report th,#report td{border:1px solid #999;padding:5px 8px;color:#000;text-align:left}
+ #report th{background:#e5eef3;color:#000}
+ #report .formula{background:#f3f3f3;color:#000;border-left:3px solid #0b5c7a}
+}
+
+canvas#trend{width:100%;height:280px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:12px;display:block}
+pre#scl{background:#050912;border:1px solid var(--border);border-radius:12px;padding:14px;overflow:auto;max-height:420px;font-family:Consolas,"Courier New",monospace;font-size:.82rem;line-height:1.5;color:#c7d2fe;white-space:pre}
+.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.inline input,.inline select{width:auto}
+</style>
+</head>
+<body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<div class="wrap">
+<h1>Analog Scaling Dashboard · NORM_X / SCALE_X</h1>
+<p class="sub">Siemens presets, interactive gauge, live trend, SCL generator, export and PDF report.</p>
+
+<div class="card">
+<h2>Project details</h2>
+<div class="grid">
+<div><label>Project name</label><input id="pName" placeholder="e.g. Line 3 Upgrade"></div>
+<div><label>Tag / signal</label><input id="pTag" placeholder="e.g. PT-101"></div>
+<div><label>Engineer</label><input id="pEng" placeholder="Name"></div>
+<div><label>Company</label><input id="pCo" placeholder="Company"></div>
+<div><label>Date</label><input id="pDate" type="date"></div>
+<div><label>PLC / Module address</label><input id="pAddr" placeholder="e.g. %IW64"></div>
+</div>
+<div style="margin-top:12px"><label>Notes</label><textarea id="pNotes" rows="2" placeholder="Notes, calibration remarks..."></textarea></div>
+</div>
+
+<div class="two">
+<div class="card">
+<h2>Input &amp; configuration</h2>
+<label>Siemens module preset</label>
+<select id="preset"></select>
+<div class="tabs" style="margin-top:12px">
+<button class="tab active" id="t-raw">Raw input</button>
+<button class="tab" id="t-sig">Signal input</button>
+</div>
+<div class="grid">
+<div><label id="inLabel">Raw value</label><input id="inp" type="number" step="any" value="13824"><div class="msg" id="e-inp"></div></div>
+<div><label>Unit label</label><input id="unit" value="bar"></div>
+<div><label>Eng. min (LO)</label><input id="lo" type="number" step="any" value="0"><div class="msg" id="e-lo"></div></div>
+<div><label>Eng. max (HI)</label><input id="hi" type="number" step="any" value="100"><div class="msg" id="e-hi"></div></div>
+</div>
+<details style="margin-top:12px"><summary style="font-size:.9rem">Module parameters (editable)</summary>
+<div class="grid" style="margin-top:10px">
+<div><label>Raw min</label><input id="rawMin" type="number" value="0"></div>
+<div><label>Raw max</label><input id="rawMax" type="number" value="27648"></div>
+<div><label>Signal min</label><input id="sigMin" type="number" step="any" value="4"></div>
+<div><label>Signal max</label><input id="sigMax" type="number" step="any" value="20"></div>
+<div><label>Underrange limit (raw)</label><input id="under" type="number" value="-4864"></div>
+<div><label>Overrange limit (raw)</label><input id="over" type="number" value="32511"></div>
+<div><label>Signal unit</label><input id="sigUnit" value="mA"></div>
+<div><label>Wire-break below (signal)</label><input id="wb" type="number" step="any" value="3.6"></div>
+</div>
+<div class="msg" id="e-par"></div>
+</details>
+<div style="margin-top:12px"><label>Out-of-range behavior</label>
+<select id="clip"><option value="flag">Show error, extrapolate</option><option value="clamp">Clamp 0.0–1.0</option></select></div>
+<div class="note">Presets hold typical Siemens defaults (raw 0–27648, overrange to 32511, underrange to -4864). Check your module manual and the parameter assignment in TIA Portal.</div>
+</div>
+
+<div class="card gaugebox">
+<h2>Analog display</h2>
+<svg class="gauge" id="gauge" viewBox="0 0 300 200"></svg>
+<div><span class="lcd" id="lcd">0.00 <small>bar</small></span></div>
+<input type="range" id="slider" min="0" max="1" step="0.001" value="0.5" style="margin-top:12px">
+<div class="note">Drag the needle/gauge or the slider to simulate an input.</div>
+<div class="stats">
+<div class="stat"><small>Raw</small><b id="rRaw">–</b></div>
+<div class="stat"><small>Signal</small><b id="rSig">–</b></div>
+<div class="stat"><small>Normalized</small><b id="rNorm">–</b></div>
+<div class="stat"><small>Engineering</small><b id="rVal">–</b></div>
+</div>
+<div class="status ok" id="status"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Save, export &amp; log</h2>
+<div class="row" style="margin-top:0">
+<button class="btn primary" onclick="addLog()">+ Add to log</button>
+<button class="btn" onclick="saveLocal()">Save (browser)</button>
+<button class="btn" onclick="loadLocal()">Load saved</button>
+<button class="btn" onclick="saveFile()">Save project file (.json)</button>
+<label class="btn" style="margin:0;text-transform:none;letter-spacing:0;font-size:.9rem;color:var(--text)">Open project file<input type="file" id="openFile" accept=".json" style="display:none"></label>
+<button class="btn" onclick="exportCSV()">Export CSV</button>
+<button class="btn" onclick="exportJSON()">Export JSON</button>
+<button class="btn" onclick="exportTXT()">Export TXT</button>
+<button class="btn primary" onclick="savePDF()">Save PDF</button>
+<button class="btn" onclick="clearLog()">Clear log</button>
+</div>
+<div style="overflow-x:auto;margin-top:12px">
+<table id="logTable"><thead><tr><th>#</th><th>Time</th><th>Raw</th><th>Signal</th><th>Norm</th><th>Eng. value</th><th>Status</th></tr></thead><tbody></tbody></table>
+</div>
+<div class="note">Save PDF opens the print dialog. Choose "Save as PDF" as the destination.</div>
+</div>
+
+
+<div class="card">
+<h2>Live trend chart</h2>
+<div class="inline">
+<button class="btn primary" id="liveBtn" onclick="toggleLive()">Start live logging</button>
+<label style="margin:0">Interval (ms)</label><input id="liveMs" type="number" value="500" min="100" step="100" style="width:100px">
+<label style="margin:0">Max points</label><input id="maxPts" type="number" value="200" min="10" style="width:90px">
+<button class="btn" onclick="exportPNG()">Export PNG</button>
+</div>
+<div style="margin-top:12px"><canvas id="trend" width="900" height="280"></canvas></div>
+<div class="stats" style="grid-template-columns:repeat(4,1fr)">
+<div class="stat"><small>Samples</small><b id="tN">0</b></div>
+<div class="stat"><small>Min</small><b id="tMin">–</b></div>
+<div class="stat"><small>Max</small><b id="tMax">–</b></div>
+<div class="stat"><small>Average</small><b id="tAvg">–</b></div>
+</div>
+<div class="note">Live logging samples the current value (move the gauge or slider to see it change). Errors show as red dots, warnings as yellow.</div>
+</div>
+
+<div class="card">
+<h2>SCL code generator (TIA Portal)</h2>
+<div class="grid">
+<div><label>Block name</label><input id="sclName" value="Scale_AI"></div>
+<div><label>Block type</label><select id="sclType"><option value="FC">FC (function)</option><option value="FB">FB (function block)</option></select></div>
+<div><label>Raw input type</label><select id="sclIn"><option>Int</option><option>Word</option></select></div>
+<div><label>Options</label><select id="sclOpt"><option value="full">Scale + limit + diagnostics</option><option value="min">Scale only</option></select></div>
+</div>
+<div class="row"><button class="btn primary" onclick="copySCL()">Copy code</button><button class="btn" onclick="downloadSCL()">Download .scl</button></div>
+<pre id="scl" style="margin-top:12px"></pre>
+<div class="note">Generated from the current module and range settings. Import the .scl file as an external source in TIA Portal, or paste the body into a new SCL block. Review it before use on a real machine.</div>
+</div>
+<details class="card">
+<summary>Help: the math behind NORM_X and SCALE_X</summary>
+<h3 style="color:var(--accent2)">NORM_X</h3>
+<p>Maps VALUE within [MIN, MAX] to a REAL between 0.0 and 1.0.</p>
+<div class="formula">OUT = (VALUE − MIN) / (MAX − MIN)</div>
+<h3 style="color:var(--accent2)">SCALE_X</h3>
+<p>Maps a normalized value 0.0–1.0 to the range [MIN, MAX].</p>
+<div class="formula">OUT = VALUE × (MAX − MIN) + MIN</div>
+<h3 style="color:var(--accent2)">Combined</h3>
+<div class="formula">Eng = (RAW − RAWmin) / (RAWmax − RAWmin) × (HI − LO) + LO</div>
+<p>Example: RAW 13824 on 0–27648 gives 0.5. With 0–100 bar this is 50 bar. 12 mA on 4–20 mA also gives 0.5.</p>
+<ul>
+<li>Signal ↔ raw is linear: Signal = Sigmin + Norm × (Sigmax − Sigmin).</li>
+<li>Bipolar ranges (±10 V) use raw −27648…27648, so 0 V gives Norm 0.5.</li>
+<li>Always keep MIN &lt; MAX to avoid division by zero.</li>
+<li>Raw values at 32767 or −32768 usually mean overflow, underflow or wire break (check module diagnostics).</li>
+</ul>
+</details>
+</div>
+
+<div id="report"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let _calcOrig=null;
+const PRESETS=[
+{n:'4–20 mA (generic, 0–27648)',rMin:0,rMax:27648,sMin:4,sMax:20,u:'mA',un:-4864,ov:32511,wb:3.6},
+{n:'S7-1200 SM 1231 AI – 4–20 mA',rMin:0,rMax:27648,sMin:4,sMax:20,u:'mA',un:-4864,ov:32511,wb:3.6},
+{n:'S7-1200 SM 1231 AI – 0–20 mA',rMin:0,rMax:27648,sMin:0,sMax:20,u:'mA',un:-4864,ov:32511,wb:null},
+{n:'S7-1200 SM 1231 AI – 0–10 V',rMin:0,rMax:27648,sMin:0,sMax:10,u:'V',un:-4864,ov:32511,wb:null},
+{n:'S7-1200 SM 1231 AI – ±10 V',rMin:-27648,rMax:27648,sMin:-10,sMax:10,u:'V',un:-32512,ov:32511,wb:null},
+{n:'S7-1500 AI 8xU/I HF – 4–20 mA',rMin:0,rMax:27648,sMin:4,sMax:20,u:'mA',un:-4864,ov:32511,wb:3.6},
+{n:'S7-1500 AI 8xU/I HF – 0–10 V',rMin:0,rMax:27648,sMin:0,sMax:10,u:'V',un:-4864,ov:32511,wb:null},
+{n:'ET 200SP AI 4xI – 4–20 mA',rMin:0,rMax:27648,sMin:4,sMax:20,u:'mA',un:-4864,ov:32511,wb:3.6},
+{n:'ET 200SP AI 4xU – ±10 V',rMin:-27648,rMax:27648,sMin:-10,sMax:10,u:'V',un:-32512,ov:32511,wb:null},
+{n:'Custom',custom:true}
+];
+let mode='raw',log=[],cur=null;
+PRESETS.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.n;$('preset').appendChild(o)});
+$('preset').value=1;
+$('pDate').value=new Date().toISOString().slice(0,10);
+
+function applyPreset(){
+ const p=PRESETS[$('preset').value];if(p.custom)return;
+ $('rawMin').value=p.rMin;$('rawMax').value=p.rMax;$('sigMin').value=p.sMin;$('sigMax').value=p.sMax;
+ $('sigUnit').value=p.u;$('under').value=p.un;$('over').value=p.ov;$('wb').value=p.wb===null?'':p.wb;
+ setMode(mode,true);
+}
+function setMode(m,keep){
+ mode=m;$('t-raw').classList.toggle('active',m==='raw');$('t-sig').classList.toggle('active',m==='sig');
+ $('inLabel').textContent=m==='raw'?'Raw value':'Signal ('+$('sigUnit').value+')';
+ const rMin=+$('rawMin').value,rMax=+$('rawMax').value,sMin=+$('sigMin').value,sMax=+$('sigMax').value;
+ const mid=m==='raw'?(rMin+rMax)/2:(sMin+sMax)/2;$('inp').value=+mid.toFixed(3);calc();
+}
+function setErr(id,m){const e=$('e-'+id),i=$(id);if(m){e.textContent=m;e.style.display='block';i&&i.classList.add('bad')}else{e.style.display='none';i&&i.classList.remove('bad')}}
+function setStatus(c,t){const s=$('status');s.className='status '+c;s.textContent=t}
+
+function buildGauge(){
+ const g=$('gauge');let s='';
+ const cx=150,cy=150,r=110;
+ const pt=(a,rad)=>[cx+rad*Math.cos(a*Math.PI/180),cy+rad*Math.sin(a*Math.PI/180)];
+ const arc=(a1,a2,col,w)=>{const p1=pt(a1,r),p2=pt(a2,r);return `<path d="M${p1[0]} ${p1[1]} A${r} ${r} 0 ${a2-a1>180?1:0} 1 ${p2[0]} ${p2[1]}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`};
+ s+='<defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs>';
+ s+=arc(150,390,'rgba(255,255,255,.1)',16);
+ s+='<path id="valArc" fill="none" stroke="url(#gg)" stroke-width="16" stroke-linecap="round"/>';
+ for(let i=0;i<=10;i++){const a=150+i*24;const p1=pt(a,r-16),p2=pt(a,r-(i%5===0?30:24));
+  s+=`<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="#94a3b8" stroke-width="${i%5===0?2.5:1.2}"/>`;
+  const t=pt(a,r-44);s+=`<text class="tk" data-i="${i}" x="${t[0]}" y="${t[1]+4}" fill="#94a3b8" font-size="10" text-anchor="middle"></text>`}
+ s+='<g class="needle" id="needle"><polygon points="147,150 153,150 150,52" fill="#f87171"/></g><circle cx="150" cy="150" r="9" fill="#e2e8f0"/><circle cx="150" cy="150" r="4" fill="#0b1020"/>';
+ g.innerHTML=s;
+}
+function drawGauge(norm,lo,hi){
+ const n=Math.min(1,Math.max(0,norm)),ang=150+n*240;
+ $('needle').style.transform=`rotate(${ang-270}deg)`;
+ const cx=150,cy=150,r=110,a1=150*Math.PI/180,a2=ang*Math.PI/180;
+ const p1=[cx+r*Math.cos(a1),cy+r*Math.sin(a1)],p2=[cx+r*Math.cos(a2),cy+r*Math.sin(a2)];
+ $('valArc').setAttribute('d',n<=0.0005?'':`M${p1[0]} ${p1[1]} A${r} ${r} 0 ${n*240>180?1:0} 1 ${p2[0]} ${p2[1]}`);
+ document.querySelectorAll('.tk').forEach(t=>{const i=+t.dataset.i;if(i%2===0)t.textContent=+(lo+(hi-lo)*i/10).toPrecision(4)});
+}
+function getCfg(){
+ const f=id=>$(id).value.trim()===''?NaN:Number($(id).value);
+ return {x:f('inp'),lo:f('lo'),hi:f('hi'),rMin:f('rawMin'),rMax:f('rawMax'),sMin:f('sigMin'),sMax:f('sigMax'),un:f('under'),ov:f('over'),wb:f('wb')};
+}
+function calc(){
+ const c=getCfg();let ok=true;
+ ['inp','lo','hi'].forEach(k=>setErr(k,''));setErr('par','');
+ if(!isFinite(c.x)){setErr('inp','Enter a valid number');ok=false}
+ if(!isFinite(c.lo)){setErr('lo','Enter a valid number');ok=false}
+ if(!isFinite(c.hi)){setErr('hi','Enter a valid number');ok=false}
+ if(ok&&c.lo>=c.hi){setErr('hi','HI must be greater than LO');ok=false}
+ if(![c.rMin,c.rMax,c.sMin,c.sMax].every(isFinite)||c.rMin>=c.rMax||c.sMin>=c.sMax){setErr('par','Module parameters invalid: min must be less than max.');ok=false}
+ if(!ok){cur=null;['rRaw','rSig','rNorm','rVal'].forEach(i=>$(i).textContent='–');$('lcd').innerHTML='Err';setStatus('err','Input error: fix the highlighted fields.');return}
+ let raw,sig,norm;
+ if(mode==='raw'){raw=c.x;norm=(raw-c.rMin)/(c.rMax-c.rMin);sig=c.sMin+norm*(c.sMax-c.sMin)}
+ else{sig=c.x;norm=(sig-c.sMin)/(c.sMax-c.sMin);raw=c.rMin+norm*(c.rMax-c.rMin)}
+ let cls='ok',msg='OK: value within the valid range.';
+ if(isFinite(c.wb)&&sig<c.wb){cls='err';msg='Error: signal below '+c.wb+' '+$('sigUnit').value+' – wire break or sensor fault.'}
+ else if(isFinite(c.un)&&raw<c.un){cls='err';msg='Error: raw value below underrange limit ('+c.un+').'}
+ else if(isFinite(c.ov)&&raw>c.ov){cls='err';msg='Error: raw value above overrange limit ('+c.ov+').'}
+ else if(norm<0||norm>1){cls='warn';msg='Warning: outside nominal range. Output '+($('clip').value==='clamp'?'clamped.':'extrapolated.')}
+ if($('clip').value==='clamp')norm=Math.min(1,Math.max(0,norm));
+ const val=norm*(c.hi-c.lo)+c.lo,u=$('unit').value,su=$('sigUnit').value;
+ if($('clip').value==='clamp'){raw=c.rMin+norm*(c.rMax-c.rMin);sig=c.sMin+norm*(c.sMax-c.sMin)}
+ cur={raw:+raw.toFixed(2),signal:+sig.toFixed(3),sigUnit:su,norm:+norm.toFixed(5),value:+val.toFixed(4),unit:u,status:cls.toUpperCase(),message:msg};
+ $('rRaw').textContent=raw.toFixed(0);$('rSig').textContent=sig.toFixed(2)+' '+su;$('rNorm').textContent=norm.toFixed(4);$('rVal').textContent=val.toFixed(3)+' '+u;
+ $('lcd').innerHTML=val.toFixed(2)+' <small>'+u+'</small>';
+ $('slider').value=Math.min(1,Math.max(0,norm));
+ drawGauge(norm,c.lo,c.hi);setStatus(cls,msg);refreshSCL();
+}
+function fromNorm(n){
+ const c=getCfg();if(!isFinite(c.rMin))return;
+ $('inp').value=mode==='raw'?Math.round(c.rMin+n*(c.rMax-c.rMin)):+(c.sMin+n*(c.sMax-c.sMin)).toFixed(3);calc();
+}
+$('slider').addEventListener('input',e=>fromNorm(+e.target.value));
+(function(){const g=$('gauge');let d=false;
+ const mv=e=>{const r=g.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*300-150,y=(e.clientY-r.top)/r.height*200-150;
+  let a=Math.atan2(y,x)*180/Math.PI;if(a<0)a+=360;let n;
+  if(a>=150&&a<=390)n=(a-150)/240;else if(a<150&&a>=90)n=a<120?0:0;else n=(a+360-150)/240;
+  if(a<90)n=(a+360-150)/240;if(a>=90&&a<150)n=a>120?0:1;
+  fromNorm(Math.min(1,Math.max(0,n)))};
+ g.addEventListener('pointerdown',e=>{d=true;g.setPointerCapture(e.pointerId);mv(e)});
+ g.addEventListener('pointermove',e=>{if(d)mv(e)});
+ g.addEventListener('pointerup',()=>d=false);
+})();
+
+function addLog(){if(!cur)return;log.push({time:new Date().toLocaleString(),...cur});renderLog()}
+function clearLog(){log=[];renderLog()}
+function renderLog(){drawTrend();
+ $('logTable').querySelector('tbody').innerHTML=log.map((l,i)=>`<tr><td>${i+1}</td><td>${l.time}</td><td>${l.raw}</td><td>${l.signal} ${l.sigUnit}</td><td>${l.norm}</td><td>${l.value} ${l.unit}</td><td>${l.status}</td></tr>`).join('');
+}
+function proj(){return {name:$('pName').value,tag:$('pTag').value,engineer:$('pEng').value,company:$('pCo').value,date:$('pDate').value,address:$('pAddr').value,notes:$('pNotes').value}}
+function state(){return {project:proj(),preset:$('preset').value,mode,input:$('inp').value,unit:$('unit').value,lo:$('lo').value,hi:$('hi').value,
+ params:{rawMin:$('rawMin').value,rawMax:$('rawMax').value,sigMin:$('sigMin').value,sigMax:$('sigMax').value,under:$('under').value,over:$('over').value,sigUnit:$('sigUnit').value,wb:$('wb').value},clip:$('clip').value,log}}
+function restore(s){
+ const p=s.project||{};$('pName').value=p.name||'';$('pTag').value=p.tag||'';$('pEng').value=p.engineer||'';$('pCo').value=p.company||'';$('pDate').value=p.date||'';$('pAddr').value=p.address||'';$('pNotes').value=p.notes||'';
+ $('preset').value=s.preset;const q=s.params||{};
+ ['rawMin','rawMax','sigMin','sigMax','under','over','sigUnit','wb'].forEach(k=>$(k).value=q[k]??'');
+ $('unit').value=s.unit;$('lo').value=s.lo;$('hi').value=s.hi;$('clip').value=s.clip;log=s.log||[];
+ mode=s.mode;$('t-raw').classList.toggle('active',mode==='raw');$('t-sig').classList.toggle('active',mode==='sig');
+ $('inLabel').textContent=mode==='raw'?'Raw value':'Signal ('+$('sigUnit').value+')';$('inp').value=s.input;calc();renderLog();
+}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+function fname(ext){const t=($('pTag').value||'scaling').replace(/[^\w-]+/g,'_');return t+'_'+new Date().toISOString().slice(0,10)+'.'+ext}
+function saveLocal(){try{localStorage.setItem('scalingDash',JSON.stringify(state()));setStatus('ok','Saved in this browser.')}catch(e){setStatus('warn','Browser storage unavailable. Use "Save project file".')}}
+function loadLocal(){try{const s=localStorage.getItem('scalingDash');if(!s){setStatus('warn','No saved data found.');return}restore(JSON.parse(s))}catch(e){setStatus('warn','Could not load saved data.')}}
+function saveFile(){dl(fname('json'),JSON.stringify(state(),null,2),'application/json')}
+$('openFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{restore(JSON.parse(r.result))}catch(x){setStatus('err','Invalid project file.')}};r.readAsText(f);e.target.value=''});
+function rows(){return log.length?log:(cur?[{time:new Date().toLocaleString(),...cur}]:[])}
+function esc(v){v=String(v??'');return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function exportCSV(){const p=proj(),r=rows();if(!r.length){setStatus('warn','Nothing to export.');return}
+ let t='Project,'+esc(p.name)+'\nTag,'+esc(p.tag)+'\nEngineer,'+esc(p.engineer)+'\nCompany,'+esc(p.company)+'\nDate,'+esc(p.date)+'\nAddress,'+esc(p.address)+'\nModule,'+esc(PRESETS[$('preset').value].n)+'\n\n';
+ t+='No,Time,Raw,Signal,Signal unit,Norm,Value,Unit,Status\n'+r.map((l,i)=>[i+1,l.time,l.raw,l.signal,l.sigUnit,l.norm,l.value,l.unit,l.status].map(esc).join(',')).join('\n');
+ dl(fname('csv'),'\ufeff'+t,'text/csv')}
+function exportJSON(){dl(fname('json'),JSON.stringify({project:proj(),module:PRESETS[$('preset').value].n,range:{lo:$('lo').value,hi:$('hi').value,unit:$('unit').value},readings:rows()},null,2),'application/json')}
+function exportTXT(){const p=proj();let t='ANALOG SCALING REPORT\nProject: '+p.name+'\nTag: '+p.tag+'\nEngineer: '+p.engineer+'\nDate: '+p.date+'\nModule: '+PRESETS[$('preset').value].n+'\nRange: '+$('lo').value+' to '+$('hi').value+' '+$('unit').value+'\n\n';
+ rows().forEach((l,i)=>t+=(i+1)+'. '+l.time+' | raw '+l.raw+' | '+l.signal+' '+l.sigUnit+' | norm '+l.norm+' | '+l.value+' '+l.unit+' | '+l.status+'\n');dl(fname('txt'),t,'text/plain')}
+function h(s){return String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function savePDF(){
+ const p=proj(),r=rows();
+ $('report').innerHTML=`<h1>Analog Scaling Report</h1>
+ <table><tr><th>Project</th><td>${h(p.name)}</td><th>Tag</th><td>${h(p.tag)}</td></tr>
+ <tr><th>Engineer</th><td>${h(p.engineer)}</td><th>Company</th><td>${h(p.company)}</td></tr>
+ <tr><th>Date</th><td>${h(p.date)}</td><th>Address</th><td>${h(p.address)}</td></tr>
+ <tr><th>Module</th><td colspan="3">${h(PRESETS[$('preset').value].n)}</td></tr>
+ <tr><th>Raw range</th><td>${h($('rawMin').value)} … ${h($('rawMax').value)}</td><th>Signal range</th><td>${h($('sigMin').value)} … ${h($('sigMax').value)} ${h($('sigUnit').value)}</td></tr>
+ <tr><th>Eng. range</th><td colspan="3">${h($('lo').value)} … ${h($('hi').value)} ${h($('unit').value)}</td></tr>
+ <tr><th>Notes</th><td colspan="3">${h(p.notes)}</td></tr></table>
+ <h3>Formulas</h3><div class="formula">NORM_X: Norm = (VALUE − MIN) / (MAX − MIN)</div><div class="formula">SCALE_X: Out = Norm × (HI − LO) + LO</div>
+ <h3>Readings</h3><table><tr><th>#</th><th>Time</th><th>Raw</th><th>Signal</th><th>Norm</th><th>Value</th><th>Status</th></tr>
+ ${r.map((l,i)=>`<tr><td>${i+1}</td><td>${h(l.time)}</td><td>${l.raw}</td><td>${l.signal} ${h(l.sigUnit)}</td><td>${l.norm}</td><td>${l.value} ${h(l.unit)}</td><td>${l.status}</td></tr>`).join('')||'<tr><td colspan="7">No data</td></tr>'}</table>
+ <h3>SCL code</h3><pre style="font-size:10px;border:1px solid #999;padding:6px;white-space:pre-wrap">${h(genSCL())}</pre><p style="font-size:11px">Generated ${new Date().toLocaleString()}</p>`;
+ window.print();
+}
+['inp','lo','hi','unit','rawMin','rawMax','sigMin','sigMax','under','over','wb','sigUnit'].forEach(i=>$(i).addEventListener('input',calc));
+$('clip').addEventListener('change',calc);$('preset').addEventListener('change',applyPreset);
+$('t-raw').onclick=()=>setMode('raw');$('t-sig').onclick=()=>setMode('sig');
+
+let liveT=null;
+function toggleLive(){
+ if(liveT){clearInterval(liveT);liveT=null;$('liveBtn').textContent='Start live logging';return}
+ $('liveBtn').textContent='Stop live logging';
+ liveT=setInterval(()=>{if(!cur)return;const mx=Math.max(10,+$('maxPts').value||200);log.push({time:new Date().toLocaleTimeString(),...cur});while(log.length>mx)log.shift();renderLog()},Math.max(100,+$('liveMs').value||500));
+}
+function drawTrend(){
+ const cv=$('trend');if(!cv)return;const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,L=60,R=14,T=14,B=26;
+ ctx.clearRect(0,0,W,H);
+ const lo=+$('lo').value,hi=+$('hi').value,vals=log.map(l=>l.value);
+ let yl=isFinite(lo)?lo:0,yh=isFinite(hi)&&hi>yl?hi:yl+1;
+ if(vals.length){yl=Math.min(yl,...vals);yh=Math.max(yh,...vals)}
+ const pad=(yh-yl)*0.05;yl-=pad;yh+=pad;
+ const X=i=>L+(log.length<2?0:i/(log.length-1))*(W-L-R),Y=v=>T+(1-(v-yl)/(yh-yl))*(H-T-B);
+ ctx.font='12px Segoe UI,Arial';ctx.fillStyle='#94a3b8';ctx.strokeStyle='rgba(255,255,255,.08)';ctx.lineWidth=1;
+ for(let i=0;i<=5;i++){const v=yl+(yh-yl)*i/5,y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();ctx.textAlign='right';ctx.fillText(v.toFixed(1),L-6,y+4)}
+ if(isFinite(lo)&&isFinite(hi)){ctx.setLineDash([5,4]);ctx.strokeStyle='rgba(129,140,248,.6)';[lo,hi].forEach(v=>{ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(W-R,Y(v));ctx.stroke()});ctx.setLineDash([])}
+ ctx.textAlign='center';ctx.fillStyle='#94a3b8';ctx.fillText('Sample # ('+log.length+')',W/2,H-6);
+ if(!log.length){ctx.fillText('No data. Add readings or start live logging.',W/2,H/2);['tN','tMin','tMax','tAvg'].forEach((k,i)=>$(k).textContent=i?'–':'0');return}
+ const g=ctx.createLinearGradient(L,0,W,0);g.addColorStop(0,'#22d3ee');g.addColorStop(1,'#818cf8');
+ ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();log.forEach((l,i)=>{i?ctx.lineTo(X(i),Y(l.value)):ctx.moveTo(X(i),Y(l.value))});ctx.stroke();
+ if(log.length<=120)log.forEach((l,i)=>{ctx.fillStyle=l.status==='ERR'?'#f87171':l.status==='WARN'?'#fbbf24':'#34d399';ctx.beginPath();ctx.arc(X(i),Y(l.value),3,0,7);ctx.fill()});
+ const u=log[log.length-1].unit;$('tN').textContent=log.length;$('tMin').textContent=Math.min(...vals).toFixed(2)+' '+u;$('tMax').textContent=Math.max(...vals).toFixed(2)+' '+u;$('tAvg').textContent=(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)+' '+u;
+}
+function exportPNG(){const a=document.createElement('a');a.href=$('trend').toDataURL('image/png');a.download=fname('png');document.body.appendChild(a);a.click();a.remove()}
+
+function genSCL(){
+ const c=getCfg(),n=($('sclName').value||'Scale_AI').replace(/[^\w]/g,'_'),fb=$('sclType').value==='FB',it=$('sclIn').value,full=$('sclOpt').value==='full';
+ if(![c.rMin,c.rMax,c.lo,c.hi].every(isFinite)||c.lo>=c.hi||c.rMin>=c.rMax)return '// Fix invalid inputs above to generate code.';
+ const f=v=>{let s=Number(v).toString();return /[.e]/.test(s)?s:s+'.0'};
+ const wbRaw=isFinite(c.wb)?Math.round(c.rMin+(c.wb-c.sMin)/(c.sMax-c.sMin)*(c.rMax-c.rMin)):null;
+ const rawRef=it==='Word'?'WORD_TO_INT(#rawIn)':'#rawIn';
+ let s='// '+(fb?'FB':'FC')+' "'+n+'" - generated by Analog Scaling Dashboard\n// Module: '+PRESETS[$('preset').value].n+'\n// Raw '+c.rMin+'..'+c.rMax+'  ->  '+c.lo+'..'+c.hi+' '+$('unit').value+'\n';
+ s+=(fb?'FUNCTION_BLOCK':'FUNCTION')+' "'+n+'"'+(fb?'':' : Void')+'\n{ S7_Optimized_Access := \'TRUE\' }\nVERSION : 0.1\n\nVAR_INPUT\n   rawIn : '+it+';\n';
+ if(full)s+='   clampOut : Bool := TRUE;\n';
+ s+='END_VAR\n\nVAR_OUTPUT\n   value : Real;\n';
+ if(full)s+='   underRange : Bool;\n   overRange : Bool;\n'+(wbRaw!==null?'   wireBreak : Bool;\n':'')+'   fault : Bool;\n';
+ s+='END_VAR\n\nVAR_TEMP\n   rawInt : Int;\n   norm : Real;\nEND_VAR\n\nBEGIN\n';
+ s+='   #rawInt := '+rawRef.replace('#rawIn','#rawIn')+';\n\n';
+ if(full){
+  s+='   // Diagnostics (Siemens analog value limits)\n   #overRange  := #rawInt > '+c.ov+';\n   #underRange := #rawInt < '+c.un+';\n';
+  if(wbRaw!==null)s+='   #wireBreak  := #rawInt < '+wbRaw+';   // approx. '+c.wb+' '+$('sigUnit').value+'\n';
+  s+='   #fault := #overRange OR #underRange'+(wbRaw!==null?' OR #wireBreak':'')+';\n\n';
+ }
+ s+='   // 1) NORM_X: raw -> 0.0 .. 1.0\n   #norm := NORM_X(MIN := '+c.rMin+', VALUE := #rawInt, MAX := '+c.rMax+');\n\n';
+ if(full)s+='   // Optional clamp to 0.0 .. 1.0\n   IF #clampOut THEN\n      #norm := LIMIT(MN := 0.0, IN := #norm, MX := 1.0);\n   END_IF;\n\n';
+ s+='   // 2) SCALE_X: 0.0 .. 1.0 -> engineering units\n   #value := SCALE_X(MIN := '+f(c.lo)+', VALUE := #norm, MAX := '+f(c.hi)+');\n';
+ if(full)s+='\n   // Keep last safe value logic here if #fault is TRUE (application specific)\n';
+ s+='END_'+(fb?'FUNCTION_BLOCK':'FUNCTION')+'\n';
+ return s;
+}
+function refreshSCL(){$('scl').textContent=genSCL()}
+function copySCL(){const t=genSCL();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>setStatus('ok','SCL code copied.')).catch(()=>{const r=document.createRange();r.selectNodeContents($('scl'));const s=getSelection();s.removeAllRanges();s.addRange(r);setStatus('warn','Code selected. Press Ctrl+C to copy.')})}
+function downloadSCL(){dl(($('sclName').value||'Scale_AI')+'.scl',genSCL(),'text/plain')}
+
+['sclName','sclType','sclIn','sclOpt'].forEach(i=>$(i).addEventListener('input',refreshSCL));
+buildGauge();applyPreset();drawTrend();refreshSCL();
+</script>
+</body>
+</html>

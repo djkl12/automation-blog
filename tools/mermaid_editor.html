@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mermaid Visual Builder – PLC Help</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--ac:#38bdf8;--tx:#e2e8f0;--mut:#94a3b8;--ok:#22c55e;--er:#ef4444}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:16px 28px;background:linear-gradient(135deg,#0ea5e9,#6366f1);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:1.35rem}header small{opacity:.9;display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 28px;background:var(--card);align-items:center}
+button,select,input,label.btn{font:inherit;font-size:.88rem}
+button,select,label.btn{background:#334155;color:var(--tx);border:0;padding:7px 12px;border-radius:8px;cursor:pointer;transition:.2s}
+button:hover,label.btn:hover{background:var(--ac);color:#0f172a}
+input[type=text]{background:#0b1220;color:var(--tx);border:1px solid #334155;border-radius:6px;padding:6px 8px;min-width:0}
+#status{margin-left:auto;font-size:.85rem}.ok{color:var(--ok)}.er{color:var(--er)}
+.main{display:grid;grid-template-columns:1.1fr 1fr 1.3fr;gap:14px;padding:14px 28px;height:calc(100vh - 175px);min-height:480px}
+.card{background:var(--card);border-radius:14px;padding:12px;display:flex;flex-direction:column;min-height:0;box-shadow:0 6px 20px #0005}
+.card h3{margin:0 0 8px;font-size:.92rem;color:var(--ac)}
+.scroll{overflow:auto;flex:1;min-height:0}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px;margin-bottom:8px}
+.blk{padding:7px 6px;border-radius:8px;text-align:center;font-size:.8rem;cursor:grab;user-select:none;border:1px solid #475569;background:#0b1220;transition:.15s}
+.blk:hover{border-color:var(--ac);transform:translateY(-2px)}
+.dz{border:2px dashed #475569;border-radius:10px;padding:6px;min-height:90px}
+.dz.over{border-color:var(--ac);background:#0ea5e922}
+.row{display:flex;gap:6px;align-items:center;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:5px;margin:4px 0;cursor:grab}
+.row.sel{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.row.dragover{border-top:3px solid var(--ac)}
+.row .t{font-size:.7rem;color:var(--mut);width:62px;flex:none}.row input{flex:1}
+.row .x{background:none;color:var(--er);padding:2px 6px}
+.form{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.form select,.form input{flex:1 1 90px}
+.edge{font-size:.8rem;display:flex;justify-content:space-between;align-items:center;padding:3px 6px;background:#0b1220;border-radius:6px;margin:3px 0}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button.on{background:var(--ac);color:#0f172a}
+textarea{flex:1;width:100%;background:#0b1220;color:#a5f3fc;border:1px solid #334155;border-radius:8px;padding:10px;font:13px/1.5 Consolas,monospace;resize:none}
+#out{flex:1;overflow:auto;background:#fff;border-radius:8px;padding:12px;text-align:center}
+#err{color:var(--er);font:12px monospace;white-space:pre-wrap}
+#printHead{display:none}.hint{font-size:.75rem;color:var(--mut);margin:4px 0}
+footer{text-align:center;color:var(--mut);font-size:.8rem;padding:4px}
+@media(max-width:1100px){.main{grid-template-columns:1fr;height:auto}.card{min-height:320px}}
+@media print{body{background:#fff;color:#000}header,.bar,footer,.main>.card:not(:last-child){display:none}
+.main{display:block;height:auto;padding:0}.card{box-shadow:none;background:#fff;padding:0}.card h3{display:none}
+#out{overflow:visible}#printHead{display:block;border-bottom:2px solid #000;margin-bottom:10px;font-size:12px}}
+</style></head><body><div style="padding:6px 14px;font:13px system-ui;background:#0b7a75"><a href="../tools.html" style="color:#fff;text-decoration:none">&larr; Back to Tools</a></div>
+<header><div><h1>⚙ Mermaid Visual Builder</h1><small>Project: PLC &amp; Automation Help Files · Author: DJ</small></div>
+<div><small>Version 2.0 · <span id="dt"></span></small></div></header>
+<div class="bar">
+<select id="dir" title="Direction"><option value="TD">Top → Down</option><option value="LR">Left → Right</option></select>
+<select id="tpl"><option value="">Code templates…</option><option value="seq">State machine</option><option value="net">PROFINET architecture</option><option value="safe">Safety E-Stop chain</option></select>
+<button id="bClear">🗑 Clear</button>
+<button id="bSaveM">💾 Save .mmd</button><button id="bOpen">📂 Open .mmd</button><input type="file" id="fmmd" accept=".mmd,.txt" hidden>
+<button id="bSvg">🖼 SVG</button><button id="bPng">🖼 PNG</button>
+<button id="bPdf">📄 Save as PDF</button><button onclick="window.print()">🖨 Print</button>
+<label class="btn">📚 Load mermaid.min.js<input type="file" id="flib" accept=".js" hidden></label>
+<span id="status">Loading library…</span></div>
+<div class="main">
+<div class="card"><h3>1 · Builder (drag or click blocks)</h3>
+<div class="pal" id="pal"></div>
+<div class="hint">Drag a block into the list (drop on a row to insert there), or just click it. Drag rows to reorder. Click a row to select it – new blocks connect from the selected one.</div>
+<label class="hint"><input type="checkbox" id="auto" checked> Auto-connect new block from selected</label>
+<input type="text" id="autoLbl" placeholder="Label for auto link (e.g. Yes / No)" style="width:100%;margin:4px 0">
+<div class="scroll"><div class="dz" id="dz"></div>
+<h3 style="margin-top:10px">Links</h3>
+<div class="form"><select id="eFrom"></select><select id="eTo"></select><select id="eSty"><option value="-->">Arrow</option><option value="-.->">Dotted</option><option value="==>">Thick</option><option value="---">Line</option></select><input type="text" id="eLbl" placeholder="Label"><button id="bEdge">＋ Link</button></div>
+<div id="edges"></div></div></div>
+<div class="card"><h3>2 · Generated code (editable)</h3><textarea id="src" spellcheck="false"></textarea><div id="err"></div></div>
+<div class="card"><h3>3 · Live preview</h3><div id="printHead"><b>Project:</b> PLC &amp; Automation Help Files · <b>Author:</b> DJ · <span id="dt2"></span></div><div id="out"></div></div>
+</div>
+<footer>Editing the code box manually is fine; the next builder change regenerates the code from the blocks. "Save as PDF": choose it in the print dialog.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const TYPES={
+ start:{n:'Start / End',o:'(["',c:'"])'},proc:{n:'Process',o:'["',c:'"]'},dec:{n:'Decision',o:'{"',c:'"}'},
+ io:{n:'Input / Output',o:'[/"',c:'"/]'},sub:{n:'Subroutine / FB',o:'[["',c:'"]]'},db:{n:'Data / DB',o:'[("',c:'")]'},
+ conn:{n:'Connector',o:'(("',c:'"))'},note:{n:'Rounded step',o:'("',c:'")'}};
+const PRESETS=[
+ ['start','Start','#bbf7d0'],['proc','Process','#bfdbfe'],['dec','Condition?','#fde68a'],['io','Input / Output','#fbcfe8'],
+ ['sub','Call FB / FC','#ddd6fe'],['db','Data Block','#fed7aa'],['conn','Connector','#e5e7eb'],['note','Rounded step','#bfdbfe'],
+ ['io','Start button','#fbcfe8'],['dec','E-Stop OK?','#fde68a'],['proc','Set motor Q1','#bfdbfe'],['dec','Fault?','#fde68a'],
+ ['proc','Raise alarm','#bfdbfe'],['proc','Reset outputs','#bfdbfe'],['sub','Safety FB','#ddd6fe'],['start','End','#bbf7d0']];
+let nodes=[],edges=[],sel=null,uid=0,custom=false,n=0,tm;
+function addNode(type,text,at){const id='N'+(++uid);const o={id,type,text};
+ if(at==null||at>nodes.length)nodes.push(o);else nodes.splice(at,0,o);
+ if($('auto').checked&&sel&&nodes.some(x=>x.id===sel)){edges.push({f:sel,t:id,s:'-->',l:$('autoLbl').value.trim()});$('autoLbl').value=''}
+ sel=id;refresh()}
+function delNode(id){nodes=nodes.filter(x=>x.id!==id);edges=edges.filter(e=>e.f!==id&&e.t!==id);if(sel===id)sel=null;refresh()}
+const lab=x=>(x.text||' ').replace(/"/g,"'");
+function gen(){let s='flowchart '+$('dir').value+'\n';
+ nodes.forEach(x=>{const t=TYPES[x.type];s+='  '+x.id+t.o+lab(x)+t.c+'\n'});
+ edges.forEach(e=>{const l=e.l?(e.s==='-.->'?'-. '+e.l.replace(/[|"]/g,'')+' .->':e.s+'|'+e.l.replace(/[|"]/g,'')+'|'):e.s;
+  s+='  '+e.f+' '+l+' '+e.t+'\n'});return nodes.length?s:'flowchart TD\n  A["Drag blocks from the palette"]'}
+function refresh(){buildList();custom=false;$('src').value=gen();render()}
+function opt(){return nodes.map(x=>'<option value="'+x.id+'">'+x.id+' – '+lab(x).slice(0,22)+'</option>').join('')}
+function buildList(){const dz=$('dz');dz.innerHTML='';
+ nodes.forEach((x,i)=>{const r=document.createElement('div');r.className='row'+(x.id===sel?' sel':'');r.draggable=true;
+  r.innerHTML='<span class="t">'+TYPES[x.type].n+'</span><input type="text" value="'+lab(x).replace(/"/g,'&quot;')+'"><button class="x" title="Delete">✕</button>';
+  r.onclick=e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='BUTTON')return;sel=x.id;buildList()};
+  r.querySelector('input').oninput=e=>{x.text=e.target.value;$('src').value=gen();custom=false;sched();fillSel()};
+  r.querySelector('input').onfocus=()=>{sel=x.id;dz.querySelectorAll('.row').forEach(q=>q.classList.remove('sel'));r.classList.add('sel')};
+  r.querySelector('button').onclick=()=>delNode(x.id);
+  r.ondragstart=e=>{e.dataTransfer.setData('text/plain','move:'+i)};
+  r.ondragover=e=>{e.preventDefault();r.classList.add('dragover')};r.ondragleave=()=>r.classList.remove('dragover');
+  r.ondrop=e=>{e.preventDefault();e.stopPropagation();r.classList.remove('dragover');drop(e,i)};
+  dz.appendChild(r)});
+ if(!nodes.length)dz.innerHTML='<div class="hint" style="text-align:center;padding:20px">Drop blocks here</div>';
+ fillSel();const el=$('edges');el.innerHTML='';
+ edges.forEach((e,i)=>{const d=document.createElement('div');d.className='edge';d.innerHTML='<span>'+e.f+' '+e.s+' '+e.t+(e.l?' ['+e.l+']':'')+'</span><button class="x" style="background:none;color:#ef4444;padding:2px 6px">✕</button>';
+  d.querySelector('button').onclick=()=>{edges.splice(i,1);refresh()};el.appendChild(d)})}
+function fillSel(){const a=$('eFrom').value,b=$('eTo').value;$('eFrom').innerHTML=opt();$('eTo').innerHTML=opt();
+ if(a)$('eFrom').value=a;if(b)$('eTo').value=b}
+function drop(e,idx){const d=e.dataTransfer.getData('text/plain');
+ if(d.startsWith('new:')){const [,type,text]=d.split(':');addNode(type,text,idx==null?null:idx+1)}
+ else if(d.startsWith('move:')){const f=+d.slice(5);if(isNaN(f))return;const [m]=nodes.splice(f,1);let t=idx==null?nodes.length:idx;if(idx!=null&&f>idx)t=idx+1;else if(idx!=null)t=idx;nodes.splice(t,0,m);refresh()}}
+$('dz').ondragover=e=>{e.preventDefault();$('dz').classList.add('over')};
+$('dz').ondragleave=()=>$('dz').classList.remove('over');
+$('dz').ondrop=e=>{e.preventDefault();$('dz').classList.remove('over');drop(e,null)};
+PRESETS.forEach(p=>{const b=document.createElement('div');b.className='blk';b.textContent=p[1];b.style.background=p[2];b.style.color='#0f172a';b.draggable=true;
+ b.ondragstart=e=>e.dataTransfer.setData('text/plain','new:'+p[0]+':'+p[1]);b.onclick=()=>addNode(p[0],p[1]);$('pal').appendChild(b)});
+$('bEdge').onclick=()=>{const f=$('eFrom').value,t=$('eTo').value;if(!f||!t)return;edges.push({f,t,s:$('eSty').value,l:$('eLbl').value.trim()});$('eLbl').value='';refresh()};
+$('dir').onchange=()=>{$('src').value=gen();render()};
+$('bClear').onclick=()=>{nodes=[];edges=[];sel=null;uid=0;refresh()};
+// rendering
+const T={seq:`stateDiagram-v2
+  [*] --> Idle
+  Idle --> Ready: Start request
+  Ready --> Running: Conditions OK
+  Running --> Stopping: Stop / End cycle
+  Running --> Fault: Error
+  Fault --> Idle: Reset
+  Stopping --> Idle: Done`,
+net:`flowchart LR
+  PLC[S7-1500 PLC] ---|PROFINET| SW[Managed Switch]
+  SW --- HMI[WinCC HMI]
+  SW --- DR[Drive G120]
+  SW --- IO[ET200SP IO]
+  PLC -. OPC UA .-> SCADA[SCADA / Node-RED]`,
+safe:`flowchart LR
+  ES[E-Stop] --> SR[Safety Relay / F-CPU]
+  LG[Light Curtain] --> SR
+  SR --> STO[Drive STO]
+  SR --> K[Contactors]
+  STO --> M((Motor))
+  K --> M`};
+$('tpl').onchange=()=>{if($('tpl').value){$('src').value=T[$('tpl').value];custom=true;render()}};
+function ready(){return typeof mermaid!=='undefined'}
+function sched(){clearTimeout(tm);tm=setTimeout(render,300)}
+function init(){mermaid.initialize({startOnLoad:false,theme:'default',securityLevel:'loose',flowchart:{htmlLabels:false}});$('status').textContent='Ready';$('status').className='ok';render()}
+async function render(){if(!ready())return;$('err').textContent='';
+ try{const r=await mermaid.render('g'+(++n),$('src').value);$('out').innerHTML=r.svg;$('status').textContent='Rendered ✓';$('status').className='ok'}
+ catch(e){$('err').textContent=(e.message||e)+'';$('status').textContent='Syntax error';$('status').className='er'}}
+$('src').addEventListener('input',()=>{custom=true;sched()});
+// files
+function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('bSaveM').onclick=()=>dl('diagram.mmd',new Blob([$('src').value],{type:'text/plain'}));
+$('bOpen').onclick=()=>$('fmmd').click();
+$('fmmd').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{$('src').value=t;custom=true;render()})};
+const svgEl=()=>$('out').querySelector('svg');
+$('bSvg').onclick=()=>{const s=svgEl();if(s)dl('diagram.svg',new Blob([new XMLSerializer().serializeToString(s)],{type:'image/svg+xml'}))};
+$('bPng').onclick=()=>{const s=svgEl();if(!s)return;const bb=s.getBoundingClientRect(),sc=2,w=bb.width,h=bb.height;
+ const x=new XMLSerializer().serializeToString(s).replace('<svg','<svg width="'+w+'" height="'+h+'"'),img=new Image();
+ img.onload=()=>{const c=document.createElement('canvas');c.width=w*sc;c.height=h*sc;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);c.toBlob(b=>dl('diagram.png',b))};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x)};
+$('bPdf').onclick=()=>{alert('In the print dialog choose "Save as PDF" as destination.');window.print()};
+function useScript(u,fail){const s=document.createElement('script');s.src=u;s.onload=()=>ready()?init():fail&&fail();s.onerror=()=>fail&&fail();document.head.appendChild(s)}
+$('flib').onchange=e=>{const f=e.target.files[0];if(f)useScript(URL.createObjectURL(f),()=>{$('status').textContent='Invalid library file';$('status').className='er'})};
+const d=new Date().toLocaleDateString('en-GB');$('dt').textContent=d;$('dt2').textContent=d;
+// starter example
+sel=null;$('auto').checked=true;
+addNode('start','Start');addNode('io','Start button');addNode('dec','E-Stop OK?');
+$('autoLbl').value='Yes';addNode('proc','Set motor Q1');
+sel='N3';$('autoLbl').value='No';addNode('proc','Raise alarm');
+sel=null;
+useScript('mermaid.min.js',()=>useScript('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js',()=>{$('status').textContent='No library – use "Load mermaid.min.js"';$('status').className='er'}));
+</script></body></html>
