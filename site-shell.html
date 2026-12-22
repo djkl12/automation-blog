@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation Blog – Site Shell (Step 1)</title>
+<meta name="description" content="Industrial Automation Community Hub: shared header, navigation, search and footer.">
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--text:#1b2433;--muted:#5d6b82;--brand:#0a7cff;--brand2:#00c2a8;--border:#e1e6ef;--shadow:0 6px 24px rgba(20,40,80,.08)}
+[data-theme=dark]{--bg:#0e1420;--card:#171f2f;--text:#e8edf6;--muted:#9aa8bf;--border:#26324a;--shadow:0 6px 24px rgba(0,0,0,.4)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+a{color:var(--brand);text-decoration:none}
+:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#000;color:#fff;padding:8px;z-index:999}
+header.top{position:sticky;top:0;z-index:100;background:var(--card);border-bottom:1px solid var(--border);box-shadow:var(--shadow)}
+.bar{max-width:1200px;margin:auto;display:flex;align-items:center;gap:14px;padding:10px 20px}
+.logo{font-weight:800;font-size:1.15rem;color:var(--text);display:flex;align-items:center;gap:8px}
+.logo span{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-radius:8px;padding:2px 8px}
+nav.main{display:flex;gap:2px;flex:1;margin-left:10px}
+.item{position:relative}
+.item>button,.item>a{background:none;border:0;color:var(--text);font:inherit;padding:8px 12px;border-radius:8px;cursor:pointer;display:block}
+.item>button:hover,.item>a:hover{background:var(--bg)}
+.mega{display:none;position:absolute;top:100%;left:0;min-width:340px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:14px;grid-template-columns:1fr 1fr;gap:4px}
+.item:hover .mega,.item.open .mega,.item:focus-within .mega{display:grid}
+.mega a{display:block;padding:8px 10px;border-radius:8px;color:var(--text);font-size:.92rem}
+.mega a:hover{background:var(--bg);color:var(--brand)}
+.mega small{display:block;color:var(--muted)}
+.tools{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--border);background:var(--card);color:var(--text);padding:7px 12px;border-radius:10px;cursor:pointer;font:inherit;font-size:.88rem;transition:.2s}
+.btn:hover{border-color:var(--brand);transform:translateY(-1px)}
+.btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+kbd{background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:0 5px;font-size:.75rem}
+.burger{display:none}
+.docbar{max-width:1200px;margin:14px auto 0;padding:0 20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.crumbs{font-size:.88rem;color:var(--muted)}.crumbs a{color:var(--muted)}.crumbs span+span:before{content:"›";margin:0 8px}
+main{max-width:1200px;margin:auto;padding:20px}
+.hero{background:linear-gradient(135deg,#0a7cff,#00c2a8);color:#fff;border-radius:20px;padding:48px 32px;animation:fade .7s both}
+.hero h1{margin:0 0 8px;font-size:clamp(1.6rem,4vw,2.6rem)}
+@keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.stat b{font-size:1.9rem;display:block;color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card h3{margin:.2rem 0}
+.tag{display:inline-block;background:var(--bg);border:1px solid var(--border);border-radius:99px;padding:0 10px;font-size:.78rem;color:var(--muted)}
+details{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+code,pre{background:#0d1522;color:#cfe3ff;border-radius:10px}pre{padding:14px;overflow:auto}
+footer{margin-top:40px;background:var(--card);border-top:1px solid var(--border)}
+.fgrid{max-width:1200px;margin:auto;padding:28px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:20px}
+.fgrid h4{margin:0 0 8px}.fgrid a{display:block;color:var(--muted);font-size:.9rem;padding:2px 0}
+.fmeta{border-top:1px solid var(--border);text-align:center;padding:14px;color:var(--muted);font-size:.85rem}
+#search{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;padding-top:12vh;z-index:300}
+#search.show{display:flex}
+.sbox{width:min(600px,92vw);background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.sbox input{width:100%;padding:12px;font-size:1.05rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
+#results a{display:block;padding:9px 10px;border-radius:8px;color:var(--text)}#results a:hover,#results a.sel{background:var(--bg)}
+#results small{color:var(--muted)}
+@media(max-width:900px){.burger{display:block}nav.main{display:none;position:absolute;top:100%;left:0;right:0;background:var(--card);flex-direction:column;padding:10px;border-bottom:1px solid var(--border);max-height:70vh;overflow:auto}nav.main.show{display:flex}.mega{position:static;display:none;box-shadow:none;grid-template-columns:1fr}.item.open .mega{display:grid}.item:hover .mega{display:none}.item.open:hover .mega{display:grid}.hide-m{display:none}}
+@media print{header.top,.docbar .btn,#search,.noprint{display:none!important}body{background:#fff;color:#000}.card,.hero{box-shadow:none;break-inside:avoid}.hero{background:#eee!important;color:#000}footer{border:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+
+<header class="top">
+ <div class="bar">
+  <a class="logo" href="index.html" aria-label="Automation Blog home"><span>⚙</span> Automation Blog</a>
+  <button class="btn burger" id="burger" aria-label="Menu" aria-expanded="false">☰</button>
+  <nav class="main" id="nav" aria-label="Main navigation">
+   <div class="item"><a href="index.html">Home</a></div>
+   <div class="item"><button aria-haspopup="true">Tools Hub ▾</button>
+    <div class="mega">
+     <a href="tools/scl-generator.html">SCL Generator<small>Motor, valve, PID, alarm</small></a>
+     <a href="tools/scaling.html">Analog Scaling<small>4-20 mA, 0-10 V</small></a>
+     <a href="tools/ip-planner.html">PROFINET / IP Planner<small>Subnet &amp; names</small></a>
+     <a href="tools/error-codes.html">Error Codes<small>Siemens &amp; drives</small></a>
+     <a href="tools/safety.html">Safety Calculators<small>PL / SIL, risk</small></a>
+     <a href="tools.html">All tools →</a>
+    </div></div>
+   <div class="item"><button aria-haspopup="true">Blog ▾</button>
+    <div class="mega">
+     <a href="articles.html">Articles</a><a href="articles.html#reviews">Reviews</a>
+     <a href="articles.html#cases">Case Studies</a><a href="articles.html#interviews">Interviews</a>
+    </div></div>
+   <div class="item"><a href="docs.html">Tech Docs</a></div>
+   <div class="item"><button aria-haspopup="true">More ▾</button>
+    <div class="mega">
+     <a href="consultancy.html">Consultancy</a><a href="jobs.html">Job Portal</a>
+     <a href="gallery.html">Gallery</a><a href="deals.html">Deals</a>
+     <a href="community.html">Community</a><a href="about.html">About</a>
+     <a href="contact.html">Contact</a>
+    </div></div>
+  </nav>
+  <div class="tools">
+   <button class="btn" id="openSearch" aria-label="Search">🔍 <span class="hide-m">Search</span> <kbd class="hide-m">Ctrl K</kbd></button>
+   <button class="btn" id="theme" aria-label="Toggle dark mode">🌓</button>
+   <a class="btn primary hide-m" href="login.html">Login</a>
+  </div>
+ </div>
+</header>
+
+<div class="docbar">
+ <nav class="crumbs" aria-label="Breadcrumb"><span><a href="index.html">Home</a></span><span>Site Shell (Step 1)</span></nav>
+ <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="btn" id="save">💾 Save</button>
+  <button class="btn" id="pdf">📄 Save as PDF</button>
+  <button class="btn" id="print">🖨 Print</button>
+ </div>
+</div>
+
+<main id="content">
+ <section class="hero">
+  <h1>Industrial Automation Community Hub</h1>
+  <p>Free tools, guides and SCL code for PLC programmers and automation engineers.</p>
+  <a class="btn" href="tools.html">Explore Tools Hub</a>
+ </section>
+
+ <section class="stats" aria-label="Community stats">
+  <div class="card stat"><b data-n="12">0</b>Tools</div>
+  <div class="card stat"><b data-n="40">0</b>Articles</div>
+  <div class="card stat"><b data-n="25">0</b>Docs</div>
+  <div class="card stat"><b data-n="100">0</b>Members</div>
+ </section>
+ <p class="tag">Placeholder numbers: replace with real counts from data/stats.json</p>
+
+ <h2>Featured tool</h2>
+ <div class="grid">
+  <article class="card"><span class="tag">Tools</span><h3>SCL Generator</h3><p>Pick a template and download ready SCL.</p><a href="tools/scl-generator.html">Open →</a></article>
+  <article class="card"><span class="tag">Tools</span><h3>Analog Scaling</h3><p>Convert 4-20 mA to engineering units.</p><a href="tools/scaling.html">Open →</a></article>
+  <article class="card"><span class="tag">Blog</span><h3>Latest post</h3><p>Loaded from articles.html later.</p><a href="articles.html">Read →</a></article>
+ </div>
+
+ <h2>How to reuse this shell</h2>
+ <details open><summary>1. Copy the header, docbar and footer into each page</summary>
+  <p>Change only the breadcrumb and the page title. Keep the three buttons so every page can be saved, exported to PDF and printed.</p></details>
+ <details><summary>2. Add pages to the search index</summary>
+  <p>Edit the <code>PAGES</code> array in the script at the bottom of this file (later: move it to <code>data/search-index.json</code>).</p></details>
+ <details><summary>3. Example SCL block style</summary>
+<pre>IF "StartPB" AND NOT "Fault" THEN
+    "MotorRun" := TRUE;
+END_IF;</pre></details>
+</main>
+
+<footer>
+ <div class="fgrid">
+  <div><h4>Tools</h4><a href="tools/scl-generator.html">SCL Generator</a><a href="tools/scaling.html">Scaling</a><a href="tools/ip-planner.html">IP Planner</a><a href="tools/error-codes.html">Error Codes</a></div>
+  <div><h4>Learn</h4><a href="articles.html">Articles</a><a href="docs.html">Tech Docs</a><a href="articles.html#cases">Case Studies</a></div>
+  <div><h4>Work</h4><a href="consultancy.html">Consultancy</a><a href="jobs.html">Jobs</a></div>
+  <div><h4>Community</h4><a href="community.html">Contribute</a><a href="gallery.html">Gallery</a><a href="deals.html">Deals</a></div>
+  <div><h4>Site</h4><a href="about.html">About</a><a href="contact.html">Contact</a><a href="sitemap.xml">Sitemap</a></div>
+ </div>
+ <div class="fmeta">Project: Automation Blog – Industrial Automation Community Hub · Document: Site Shell v1.0 · Generated <span id="date"></span> · Affiliate links, where present, are marked.</div>
+</footer>
+
+<div id="search" role="dialog" aria-modal="true" aria-label="Search">
+ <div class="sbox"><input id="q" placeholder="Search tools, articles, docs… (Esc to close)" autocomplete="off"><div id="results"></div></div>
+</div>
+
+<script>
+const PAGES=[
+ ["Home","index.html","Page"],["SCL Generator","tools/scl-generator.html","Tool"],
+ ["Analog Scaling 4-20 mA","tools/scaling.html","Tool"],["PROFINET / IP Planner","tools/ip-planner.html","Tool"],
+ ["Error Code Lookup","tools/error-codes.html","Tool"],["Safety Calculators","tools/safety.html","Tool"],
+ ["All Tools","tools.html","Page"],["Articles","articles.html","Blog"],["Technical Docs","docs.html","Docs"],
+ ["Consultancy","consultancy.html","Page"],["Job Portal","jobs.html","Page"],["Gallery","gallery.html","Page"],
+ ["Deals","deals.html","Page"],["Community","community.html","Page"],["About","about.html","Page"],["Contact","contact.html","Page"]];
+const $=s=>document.querySelector(s);
+const root=document.documentElement;
+root.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+$('#theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';localStorage.setItem('theme',root.dataset.theme)};
+$('#date').textContent=new Date().toISOString().slice(0,10);
+$('#burger').onclick=e=>{const n=$('#nav').classList.toggle('show');e.currentTarget.setAttribute('aria-expanded',n)};
+document.querySelectorAll('.item>button').forEach(b=>b.onclick=()=>b.parentElement.classList.toggle('open'));
+$('#save').onclick=()=>{const b=new Blob(['<!DOCTYPE html>\n'+document.documentElement.outerHTML],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(location.pathname.split('/').pop()||'page')+'.html';a.click();URL.revokeObjectURL(a.href)};
+$('#pdf').onclick=()=>{alert('In the print dialog choose "Save as PDF" as the destination.');print()};
+$('#print').onclick=()=>print();
+const S=$('#search'),Q=$('#q'),R=$('#results');let sel=0;
+function render(){const t=Q.value.toLowerCase();const m=PAGES.filter(p=>p[0].toLowerCase().includes(t)||p[2].toLowerCase().includes(t));
+ R.innerHTML=m.map((p,i)=>`<a href="${p[1]}" class="${i===sel?'sel':''}">${p[0]} <small>${p[2]}</small></a>`).join('')||'<p>No results</p>'}
+function openS(){S.classList.add('show');Q.value='';sel=0;render();Q.focus()}
+function closeS(){S.classList.remove('show')}
+$('#openSearch').onclick=openS;S.onclick=e=>{if(e.target===S)closeS()};Q.oninput=()=>{sel=0;render()};
+addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openS()}
+ else if(e.key==='Escape')closeS();
+ else if(S.classList.contains('show')){const n=R.querySelectorAll('a').length;
+  if(e.key==='ArrowDown'){sel=(sel+1)%n;render()}else if(e.key==='ArrowUp'){sel=(sel-1+n)%n;render()}
+  else if(e.key==='Enter'){const a=R.querySelectorAll('a')[sel];if(a)location.href=a.href}}});
+document.querySelectorAll('[data-n]').forEach(el=>{const to=+el.dataset.n;let c=0;const st=Math.max(1,Math.ceil(to/40));
+ const t=setInterval(()=>{c=Math.min(to,c+st);el.textContent=c;if(c>=to)clearInterval(t)},30)});
+</script>
+</body>
+</html>
