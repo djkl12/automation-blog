@@ -1,0 +1,82 @@
+[
+  {
+    "title": "Structured PLC Programming with SCL",
+    "category": "PLC Programming",
+    "description": "Write readable, reusable function blocks with SCL instead of long ladder networks.",
+    "keywords": [
+      "scl",
+      "function block",
+      "iec 61131-3"
+    ],
+    "url": "articles/plc-programming.html"
+  },
+  {
+    "title": "TIA Portal Project Structure Best Practices",
+    "category": "TIA Portal",
+    "description": "Organise blocks, tag tables and libraries so projects stay maintainable.",
+    "keywords": [
+      "tia portal",
+      "library",
+      "naming"
+    ],
+    "url": "articles/tia-portal.html"
+  },
+  {
+    "title": "OPC UA Basics for PLC Engineers",
+    "category": "Industrial Communication",
+    "description": "Understand servers, clients, nodes and security in an S7-1500 OPC UA setup.",
+    "keywords": [
+      "opc ua",
+      "s7-1500",
+      "node",
+      "security"
+    ],
+    "url": "articles/opc-ua.html"
+  },
+  {
+    "title": "PROFINET Device Naming and IP Planning",
+    "category": "Industrial Communication",
+    "description": "Avoid duplicate names and IP conflicts with a simple plan.",
+    "keywords": [
+      "profinet",
+      "ip",
+      "device name"
+    ],
+    "url": "articles/profinet-naming.html"
+  },
+  {
+    "title": "Getting Started with Motion Control",
+    "category": "Motion Control",
+    "description": "Axes, technology objects and homing in a PLC-based motion system.",
+    "keywords": [
+      "motion",
+      "axis",
+      "homing",
+      "technology object"
+    ],
+    "url": "articles/motion-control.html"
+  },
+  {
+    "title": "STO and SS1: Choosing the Stop Function",
+    "category": "Machine Safety",
+    "description": "Differences between Safe Torque Off and Safe Stop 1, with use cases.",
+    "keywords": [
+      "sto",
+      "ss1",
+      "safety",
+      "iso 13849"
+    ],
+    "url": "articles/machine-safety.html"
+  },
+  {
+    "title": "AI Assistants for Automation Engineers",
+    "category": "AI & Automation",
+    "description": "Use AI to draft documentation, review code and explain faults, with human review.",
+    "keywords": [
+      "ai",
+      "documentation",
+      "assistant"
+    ],
+    "url": "articles/ai-automation.html"
+  }
+]

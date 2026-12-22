@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Structured PLC Programming with SCL | Automation Engineering Hub</title>
+<meta name="description" content="Automation Engineering Hub: PLC, TIA Portal, motion control, communication, safety and AI tutorials."><link rel="stylesheet" href="../assets/css/style.css"></head><body>
+<header class="top"><span class="logo">⚙ Automation Engineering Hub</span><nav><a href="../index.html" class="">Home</a><a href="../articles.html" class="">Articles</a><a href="../about.html" class="">About</a></nav><div class="bar"><button class="btn" onclick="toggleTheme()">🌓 Theme</button><button class="btn p" onclick="savePage()">💾 Save</button><button class="btn" onclick="toPDF()">📄 Save PDF</button><button class="btn" onclick="window.print()">🖨 Print</button></div></header>
+<main><article class="art"><div class="crumb"><a href="../index.html">Home</a> / <a href="../articles.html">Articles</a> / PLC Programming</div><span class="tag">PLC Programming</span><h1>Structured PLC Programming with SCL</h1><p class="mut">Write readable, reusable function blocks with SCL instead of long ladder networks.</p><p>SCL (Structured Control Language) is Siemens' implementation of IEC 61131-3 Structured Text. It suits loops, arrays, math and state machines.</p><p>Keep one function block per equipment type, and pass parameters through VAR_INPUT and VAR_OUTPUT. Avoid global tags inside blocks.</p><h3>Code example</h3><pre id="code">FUNCTION_BLOCK "FB_Delay"
+VAR_INPUT
+  Enable : Bool;
+  Delay : Time := T#2s;
+END_VAR
+VAR_OUTPUT
+  Done : Bool;
+END_VAR
+VAR
+  tmr : TON_TIME;
+END_VAR
+
+#tmr(IN := Enable, PT := Delay);
+Done := #tmr.Q;
+END_FUNCTION_BLOCK</pre><button class="btn" onclick="copyEl('code')">Copy</button> <button class="btn" onclick="dl('plc-programming.scl',document.getElementById('code').textContent)">Download</button><h3>Key points</h3><ul><li>scl</li><li>function block</li><li>iec 61131-3</li></ul></article></main><footer>Project: Automation Engineering Hub · Version 1.1 · Author: DJ, Rosenxt Group · 22 Dec 2026<br>Code examples are starting points. Test in simulation before use on a machine.</footer>
+<script>const ROOT='../',HOME=false;</script><script src="../assets/js/main.js"></script><script src="../assets/js/articles-data.js"></script><script src="../assets/js/search.js"></script></body></html>
